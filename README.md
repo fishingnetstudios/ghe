@@ -4,6 +4,8 @@
 
 Ghe is a library for building Paper plugins with AI coding agents.
 
+See the [Ghe 0.1 design](DESIGN.md) for the proposed features, Maven packaging and Paper lifecycle hooks.
+
 > The name *ghe* comes from the Vietnamese word for a boat commonly used on the rivers of the Mekong Delta.
 
 ## Contributing
