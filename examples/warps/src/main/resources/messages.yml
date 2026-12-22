@@ -1,0 +1,4 @@
+arrived: '<green>Arrived at <warp>.</green>'
+cooldown: '<yellow>Wait <seconds>s before using this warp again.</yellow>'
+unavailable: '<red>The destination is unavailable.</red>'
+failed: '<red>Travel failed.</red>'

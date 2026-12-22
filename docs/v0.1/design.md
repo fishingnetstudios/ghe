@@ -14,7 +14,7 @@ Ghe lets a plugin author bind Java behavior to administrator-editable configurat
 | Service | A host-scoped object that owns resources such as tasks, listeners or sessions. The host controls its lifetime. |
 | Definition | Configured data used to create a runtime value. One item definition can produce many independent stacks. |
 | Catalog | A set of localized values for one purpose, such as Ghe diagnostics or host gameplay messages. |
-| Snapshot | The validated settings, catalogs and optional menu definitions the host publishes together. |
+| Configuration snapshot | The validated settings, catalogs and optional menu definitions the host publishes together. Warps names its private record `ConfigSnapshot`. |
 | Generation | An identifier for a snapshot or session lifetime. Deferred work uses it to detect stale results. |
 | Session | One viewer's open menu, including its inventory, state and action bindings. |
 | Owner | The execution context authorized to access particular live state, such as a player's entity scheduler. |
@@ -45,6 +45,7 @@ ghe/
 │   │   ├── config/                 YAML bridge, validation and reload
 │   │   │   ├── adapter/            Config adapters for Paper value types
 │   │   │   ├── model/              LocationConfig, ItemStackConfig, SoundConfig
+│   │   │   │   └── item/           Item metadata and data component schemas
 │   │   │   └── internal/           Candidate loading and validation
 │   │   ├── i18n/                   Translations<T>, catalog merging and diagnostics
 │   │   ├── text/                   MiniMessage templates and placeholders
@@ -199,7 +200,7 @@ Ghe supplies a small diagnostics catalog with English defaults. A configuration 
 | Arguments | `actual=65`, `min=1`, `max=64` |
 | English output | `menus/warps.yml → components.S.item.amount: expected 1–64 items, got 65.` |
 
-The host may use Ghe's diagnostic catalog or pass the key and arguments to its own translator. Choose the operator locale for logs and the recipient locale for feedback. Allow host overrides per locale. Keep bundled English diagnostics available before any files load. If formatting itself fails, use the exception's English message. Insert arguments as literal text.
+The host may use Ghe's diagnostic catalog or pass the key and arguments to its own translator. Choose the operator locale for logs and the recipient locale for feedback. Ghe maintains the diagnostic translations in Java and keeps English available before any files load. If formatting itself fails, use the exception's English message. Insert arguments as literal text.
 
 #### Version-independent schemas
 
@@ -207,7 +208,7 @@ Config must be able to discover, validate, round-trip and document every Ghe sch
 
 After structural validation, check requested features against the service's cached capabilities. An omitted version-specific option with no schema default leaves the server default intact. When an explicit value cannot be honored, report the file, property path, required capability and running version. Keep the last valid snapshot active.
 
-For example, a future equipment section could store `shearable` as an optional boolean. Paper 1.21.4 can load that schema even though its `EquippableComponent` lacks `setCanBeSheared(boolean)`. The adapter would check the setter only at initialization. An omitted field would skip the setter, while an explicit `false` would still request a setting. This example illustrates the policy for later metadata extensions.
+For example, `meta.equippable.shearable` uses a cached handle for `EquippableComponent.setCanBeSheared(boolean)`. Paper 1.21.4 lacks this operation. Omission leaves the component unchanged on both targets. Even an explicit `false` requests the capability and must fail on unsupported servers.
 
 #### Scalar adapters in 0.1
 
@@ -235,7 +236,7 @@ Require explicit `namespace:path` for persisted identifiers. Reject missing part
 | `Vector` | `VectorConfig` | Three finite coordinates. Return a fresh vector. |
 | `BlockVector` | `BlockVectorConfig` | Three integer block coordinates. Reject fractional values. |
 | `BoundingBox` | `BoundingBoxConfig` | Two vectors, `min` and `max`. Require ordered bounds on every axis. |
-| `ItemStack` | `ItemStackConfig` | Material key, amount (default one), name, lore and keyed enchantment levels. Check item validity and stack limits. Build a fresh stack per render. |
+| `ItemStack` | `ItemStackConfig` | Material key, amount (default one), name, lore, keyed enchantment levels, typed metadata and native components. Validate the effective stack limit. Build a fresh stack per render. |
 | Adventure `Sound` | `SoundConfig` | Sound key, source, volume and pitch. The host chooses the audience. |
 | `PotionEffect` | `PotionEffectConfig` | Effect key, duration in ticks, zero-based amplifier, ambient flag, particles and icon. Document infinite duration explicitly. |
 | `FireworkEffect` | `FireworkEffectConfig` | Shape, primary and fade colors, flicker and trail. Require at least one primary color. |
@@ -263,33 +264,59 @@ arrival:
 
 #### Item metadata and player references
 
-In 0.1, `ItemStackConfig` applies common `ItemMeta` fields to the material's own metadata. Its purpose is to build an item from the documented fields. Saving an arbitrary live stack losslessly is a separate persistence concern. Reject unsupported sections and incompatible material combinations at their property paths. See [Paper 1.21.4 ItemMeta](https://jd.papermc.io/paper/1.21.4/org/bukkit/inventory/meta/ItemMeta.html).
+In 0.1, `ItemStackConfig` builds a fresh stack from a material key, optional amount, MiniMessage name and lore, enchantments, typed `meta` and a native `components` map. Existing flat fields remain valid. Arbitrary live stack persistence is outside this workflow.
 
-Palette's legacy component extends Config 1.2's `ItemBuilder` and bakes a stack in a post-handler. Ghe composes an `ItemStackConfig` inside each menu definition. Validate the reusable definition during loading, then render a fresh stack with viewer-specific text. Keep conversion separate from validation so a reload can fail before changing any inventory.
+```yaml
+icon:
+  material: minecraft:compass
+  name: '<gold><warp></gold>'
+  meta:
+    glint: false
+    custom-model-data:
+      floats: [42.0]
+      strings: [spawn]
+      flags: [true]
+      colors: ['#77AAFF']
+    equippable:
+      slot: head
+      swappable: false
+  components:
+    minecraft:rarity: 'rare'
+    minecraft:custom_data: '{destination:"spawn"}'
+    minecraft:item_model: '@reset'
+```
 
-Paper 1.21.4 already exposes both item APIs. Use one writer per property to avoid overwriting changes with a stale metadata snapshot.
+The host selects the naming policy. Component keys are literal lowercase identifiers. Use one writer per component, including explicit empty lore and enchantments, and reject duplicate writers before touching a stack.
 
-- **Bukkit item-meta components** cover structured metadata such as equippable properties and custom model data. Edit the component snapshot, set it back on the metadata, then apply the metadata to the stack.
-- **Paper data components** provide direct typed stack operations such as `ItemStack#setData` with `DataComponentTypes.EQUIPPABLE`. The baseline marks this API experimental. Reserve it for properties requiring direct component access. Apply any direct edits after committing common metadata. Distinguish restoring the material default (`resetData`) from removing the component (`unsetData`).
+1. Parse detached schemas and validate ranges on the worker. Distinguish omitted settings from explicit zero, false and empty lists. Resolve the optional equipment shearing setter once during adapter registration.
+2. On the Paper owner, resolve registries and build a disposable sample before publication. Apply display text and enchantments to the material's own [ItemMeta](https://jd.papermc.io/paper/1.21.4/org/bukkit/inventory/meta/ItemMeta.html). Common metadata includes item name, item model, tooltip style, rarity, glint, glider, unbreakable and stack limit. Apply the specialized schemas listed below only to compatible items. Reattach each edited component snapshot and commit metadata once.
+3. For every component the running server exposes to [ItemFactory.createItemStack](https://jd.papermc.io/paper/1.21.4/org/bukkit/inventory/ItemFactory.html), accept its native `/give` value as a YAML string. Parse assignments together with removals so the server can validate dependencies. Copy only selected types after the metadata commit. `@remove` suppresses a component with `unsetData`. `@reset` restores the material default with `resetData`. The experimental Paper API and Minecraft codecs can change. A native value follows the installed server's syntax and defaults, including its handling of unknown nested fields. Use typed fields for portable settings.
+4. Reject unsupported keys, invalid patches, incompatible durability and stack limits, and excessive amounts before publication. Render again on the owner with viewer placeholders. Never cache mutable stacks or metadata in a definition.
 
-The following groups are candidates for later nested sections of `ItemStackConfig`. Each section needs its own validation and version checks before becoming part of the schema.
+The [field-by-field audit](item-schema-audit.md) lists the Paper representation and supported versions for each YAML field. The following sections are typed Config classes in 0.1. Each row lists names below `meta` with the Warps kebab-case policy. The Java fields carry `@Describe` documentation. See the [complete item examples](../../examples/warps/items.yml) for working definitions.
 
-| Proposed section | Paper types |
-| --- | --- |
-| Durability, repair and stored enchantments | `Damageable`, `Repairable`, `EnchantmentStorageMeta` |
-| Armor, dyes and displays | `ArmorMeta`, `ColorableArmorMeta`, `LeatherArmorMeta`, `ArmorStandMeta` |
-| Banners and shields | `BannerMeta`, `ShieldMeta` |
-| Blocks | `BlockDataMeta`, `BlockStateMeta` |
-| Books and recipes | `WritableBookMeta`, `BookMeta`, `KnowledgeBookMeta` |
-| Stored items and projectiles | `BundleMeta`, `CrossbowMeta` |
-| Navigation | `CompassMeta`, `MapMeta` |
-| Fireworks | `FireworkEffectMeta`, `FireworkMeta` |
-| Potions and food effects | `PotionMeta`, `SuspiciousStewMeta`, `OminousBottleMeta` |
-| Entity items | `AxolotlBucketMeta`, `TropicalFishBucketMeta`, `SpawnEggMeta`, `SkullMeta` |
-| Instruments | `MusicInstrumentMeta` |
-| Item components | `CustomModelDataComponent`, `EquippableComponent`, `FoodComponent`, `JukeboxPlayableComponent`, `UseCooldownComponent`, `ToolComponent`, `ToolComponent.ToolRule` |
+| Section | Typed settings | Paper types |
+| --- | --- | --- |
+| Durability, repair and stored enchantments | `durability`, `repair`, `stored-enchantments` | `Damageable`, `Repairable`, `EnchantmentStorageMeta` |
+| Armor, dyes and displays | `armor-trim`, `leather-armor`, `armor-stand` | `ArmorMeta`, `ColorableArmorMeta`, `LeatherArmorMeta`, `ArmorStandMeta` |
+| Banners and shields | `banner.patterns`, `shield.base-color` | `BannerMeta`, `ShieldMeta` |
+| Blocks | `block-data.properties`, `block-state` with container slots, sign text or spawner type | `BlockDataMeta`, `BlockStateMeta` |
+| Books and recipes | `writable-book`, `written-book`, `knowledge-book` | `WritableBookMeta`, `BookMeta`, `KnowledgeBookMeta` |
+| Stored items and projectiles | `bundle.items`, `crossbow.projectiles` | `BundleMeta`, `CrossbowMeta` |
+| Navigation | `compass`, `map` | `CompassMeta`, `MapMeta` |
+| Fireworks | `firework-star.effect`, `firework.effects`, `firework.power` | `FireworkEffectMeta`, `FireworkMeta` |
+| Potions and food effects | `potion`, `suspicious-stew`, `ominous-bottle` | `PotionMeta`, `SuspiciousStewMeta`, `OminousBottleMeta` |
+| Entity items | `axolotl-bucket`, `tropical-fish-bucket`, `spawn-egg`, `skull` | `AxolotlBucketMeta`, `TropicalFishBucketMeta`, `SpawnEggMeta`, `SkullMeta` |
+| Instruments | `instrument.key` | `MusicInstrumentMeta` |
+| Item components | `custom-model-data`, `equippable`, `food`, `jukebox-playable`, `use-cooldown`, `tool.rules` | `CustomModelDataComponent`, `EquippableComponent`, `FoodComponent`, `JukeboxPlayableComponent`, `UseCooldownComponent`, `ToolComponent`, `ToolComponent.ToolRule` |
 
-For `Player` and `OfflinePlayer`, store a UUID using Config's UUID adapter. The host resolves the player when needed and handles absence. A future skull profile section can represent `org.bukkit.profile.PlayerProfile` and `com.destroystokyo.paper.profile.PlayerProfile` with one detached profile definition. Keep network lookups and live player objects out of configuration parsing.
+The common metadata schema also supports enchantability, hidden tooltips and flags, attribute modifiers, Adventure mode block predicates, a nested use remainder, damage resistance and typed persistent data. Filtered book content and map decorations use direct typed stack components. Resolve the different damage-resistance factory signatures, modifier displays, tooltip displays, creative tool behavior and profile skin patches during adapter registration.
+
+Use nested `durability` and `repair` for new definitions. The flat `damage`, `max-damage` and `repair-cost` fields remain valid for existing files. Reject duplicate writers. A colorable armor item implements both the armor trim and leather dye interfaces, so both sections can be applied to one snapshot. A shield accepts both base dye and banner layers.
+
+Render every nested stack with the same viewer placeholders. Apply changes to detached block state snapshots and reattach them to the metadata. Never update a world block from an item definition. Resolve a lodestone only when its world is loaded. Check equipment interaction, shearing and shearing sound setters independently. Paper 26.3 removed the map tint component, so reject an explicit map color there even though the API retains a no-op setter.
+
+For `Player` and `OfflinePlayer`, store a UUID using Config's UUID adapter. The host resolves the player when needed and handles absence. The detached `PlayerProfileConfig` under `skull.profile` represents both `org.bukkit.profile.PlayerProfile` and `com.destroystokyo.paper.profile.PlayerProfile`. Create a fresh profile on the owner from the UUID, optional name and optional textures property and signature. Do not request profile completion or perform network lookups while parsing.
 
 #### Configuration acceptance checks
 

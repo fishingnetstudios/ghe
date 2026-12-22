@@ -1,0 +1,6 @@
+# These examples require newer item capabilities. Verified on Paper 26.3.
+creative: {material: minecraft:iron_pickaxe, meta: {tool: {default-mining-speed: 3, can-destroy-blocks-in-creative: false}}}
+resist: {material: minecraft:stick, meta: {damage-resistant-types: [minecraft:lava]}}
+tooltip: {material: minecraft:apple, meta: {hidden-components: [minecraft:food]}}
+skin: {material: minecraft:player_head, meta: {skull: {profile: {uuid: '123e4567-e89b-12d3-a456-426614174000', name: Steve, skin-patch: {model: slim, body: warps:skins/guide}}}}}
+display: {material: minecraft:stick, meta: {attribute-modifiers: {minecraft:luck: [{key: warps:bonus, amount: 2, operation: add_number, display: '<gold>Lucky'}]}}}

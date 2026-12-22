@@ -1,0 +1,17 @@
+{
+  "configVersion": "1.0",
+  "classpath": {
+    "inputs": ["../warps/build/classes/java/main"],
+    "dependencies": [
+      { "classpathFile": "../warps/build/configdoc/classpath.txt" }
+    ]
+  },
+  "factory": {
+    "class": "example.warps.WarpsConfig",
+    "method": "createFactory"
+  },
+  "discovery": {
+    "roots": ["example.warps.Settings", "example.warps.Messages"]
+  },
+  "output": { "file": "configdoc.json", "pretty": false }
+}

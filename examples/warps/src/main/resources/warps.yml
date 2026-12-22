@@ -1,0 +1,20 @@
+warps:
+  spawn:
+    destination:
+      world: minecraft:overworld
+      x: 0.5
+      y: 100
+      z: 0.5
+    icon:
+      material: minecraft:compass
+      meta:
+        glint: true
+        custom-model-data:
+          strings: [spawn]
+      components:
+        minecraft:rarity: 'rare'
+      name: '<green><warp></green>'
+    arrival:
+      sound: minecraft:entity.enderman.teleport
+      source: player
+    cooldown-seconds: 10

@@ -1,6 +1,6 @@
 # Using Ghe in a Paper plugin
 
-This guide follows the [current design](design.md). Ghe 0.1 is a proposal. Ghe builds with Gradle Kotlin DSL and publishes Maven-compatible artifacts. Final Ghe coordinates and a runnable example are pending.
+This guide follows the [current design](design.md). Ghe builds with Gradle Kotlin DSL and publishes Maven-compatible artifacts as `io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT`.
 
 The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin entry point and all gameplay decisions. Distribute the host's shaded JAR as the single installation artifact.
 
@@ -12,11 +12,11 @@ Config's documented GitHub Packages repository requires read credentials in the 
 
 ### Gradle hosts
 
-Declare Ghe as `implementation` and Paper API as `compileOnly`. The proposed Warps build uses `com.gradleup.shadow` for packaging and `xyz.jpenilla.run-paper` for development.
+Declare Ghe as `implementation` and Paper API as `compileOnly`. The Warps build uses `com.gradleup.shadow` for packaging and `xyz.jpenilla.run-paper` for development.
 
 ```kotlin
 dependencies {
-    implementation("<ghe-group>:ghe:<ghe-version>")
+    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT")
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
 }
 
@@ -31,7 +31,7 @@ tasks.runServer {
 }
 ```
 
-Replace the placeholder coordinates and package names with those of the published library and your host. Shadow bundles the runtime classpath. Run-Task picks up the shaded JAR for `runServer`. [Shadow dependencies](https://gradleup.com/shadow/configuration/dependencies/) · [Run-Task](https://github.com/jpenilla/run-task)
+Choose relocation destinations under your host package. Shadow bundles the runtime classpath. Run-Task picks up the shaded JAR for `runServer`. [Shadow dependencies](https://gradleup.com/shadow/configuration/dependencies/) · [Run-Task](https://github.com/jpenilla/run-task)
 
 For a Config override, declare a compatible `config-core` version directly. Use a strict version constraint if an exact pin is required. Inspect the selected version with `dependencyInsight --dependency config-core --configuration runtimeClasspath`.
 
@@ -103,11 +103,30 @@ Relocation is a host policy. The example relocates all three packages and keeps 
 
 Paper isolates plugins by default. A declared plugin dependency can permit classpath access through `join-classpath`. That setting controls visibility between plugins. It does not select versions or rewrite classes inside the host JAR. An embedded Ghe needs neither a plugin dependency entry nor a runtime `PluginLoader` for these libraries. See [Paper plugin classloading and loaders](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/).
 
+## Build and run the Warps example
+
+Install JDK 21 to build the library and host. Also install JDK 25 to run the pinned Paper 26.3 server. If Gradle cannot discover a JDK, set its location through `org.gradle.java.installations.paths`.
+
+Set `GITHUB_ACTOR` and `GITHUB_TOKEN` for GitHub Packages, or install Config 2.0.1 into Maven Local from its matching source. Gradle also accepts the user properties `gpr.user` and `gpr.key`.
+
+From the Ghe root:
+
+```console
+./gradlew test publishAllPublicationsToLocalTestRepository
+./gradlew -p examples/warps shadowJar
+./gradlew -p examples/warps runServer
+./gradlew -p examples/warps runPaper26
+```
+
+On Windows, use `gradlew.bat` with the same arguments. The host build reads the published artifact in `build/repo`. Each server has its own `run-*` directory under `examples/warps`.
+
+Use `/warps` to list configured destinations, `/warps spawn` to travel and `/warps reload` to reload settings and translations. Set the destination world and coordinates in the generated `plugins/Warps/warps.yml` for your test world. Operators can use `/warps icon spawn` to render the configured item and give it a host-owned persistent warp key. The console reports load errors with their YAML paths. A failed edit leaves the previous settings active.
+
 ## Connect the host lifecycle
 
 If you only use configuration, translations or templates, skip service registration entirely. Your plugin controls loading and publication. There is no global Ghe startup call.
 
-1. **Bootstrap only when needed.** Use bootstrap-safe APIs for early registration. Register the `LifecycleEvents.COMMANDS` handler once, in either bootstrap or enable. Warps uses enable.
+1. **Bootstrap only when needed.** Use bootstrap-safe APIs for early registration. Register the `LifecycleEvents.COMMANDS` handler once, in either bootstrap or enable. Warps registers a Brigadier command tree with Paper's `Commands` registrar during enable.
 2. **Enable.** Bind any menu actions before validation. Start loading and keep a retry command available. Gameplay commands should read the active snapshot when invoked and remain unavailable until the first successful load.
 3. **Activate features explicitly.** If using menus, start one menu service for your plugin after validation succeeds. It registers inventory listeners for all menus. Reuse it across reloads.
 4. **Disable.** Invalidate pending work first. Close each service you started, even after partial startup. Repeated close is safe and releases only that service's listeners, tasks and sessions.
@@ -116,18 +135,141 @@ See [Paper 1.21.4 lifecycle events](https://jd.papermc.io/paper/1.21.4/io/paperm
 
 ## Load and publish a snapshot
 
-Choose the files, Config factory and scheduling context in your plugin. Ghe provides synchronous operations and asynchronous helpers for configuration and translations. Keep blocking file reads off the tick thread. For startup and reload, use the asynchronous path when checks need to run on different owners.
+Warps uses a private `ConfigSnapshot` record to publish its validated warp settings and translations together. Choose the files, Config factory and scheduling context in your plugin. Ghe provides synchronous operations and asynchronous helpers for configuration and translations. Keep blocking file reads off the tick thread. For startup and reload, use the asynchronous path when checks need to run on different owners.
 
 1. Assign the request a new ID. Load settings, catalogs and any menu definitions as one candidate. Keep the current snapshot available during reload.
 2. Attach a completion handler immediately. Ghe checks detached data on a worker and dispatches required Paper checks to their owners before reporting success. Never block the tick thread with `join()` or `get()`.
 3. Return to the host's owner. Discard the result if the host stopped or a newer request started. On success, swap the whole snapshot in one operation. Check changing conditions such as destination world availability when the player acts.
-4. On failure, log the diagnostic once with its file, path and cause. Use the key and named arguments with the operator locale. Ghe supplies bundled English if your translations cannot load. Keep dependent features inactive on first failure and retain the working snapshot on reload.
+4. On failure, log the diagnostic once with its file, path and cause. Use `Diagnostics.format(failure, operatorLocale)` for Ghe's bundled diagnostic translations. Unsupported locales use English. Keep dependent features inactive on first failure and retain the working snapshot on reload.
 
-For example, an unknown enchantment in the initial Warps configuration fails validation before a player opens the menu. Fix the key and retry. If reload A starts, reload B starts and fails, then A succeeds, keep the snapshot from before A. A is stale even though B failed.
+For example, an unknown enchantment in the initial Warps configuration fails validation before players can travel or collect warp icons. Fix the key and retry. If reload A starts, reload B starts and fails, then A succeeds, keep the snapshot from before A. A is stale even though B failed.
 
 ## Choose configuration property names
 
 The examples use kebab-case. Select it with `useNamingPolicy(NamingPolicy.KEBAB_CASE)` on the host's Config 2.x factory builder. Use the same factory for host and nested Ghe schemas. For example, `SpawnRuleConfig.minBlockLight` maps to `min-block-light`. Config's default policy preserves `minBlockLight`. Match bundled YAML defaults to the policy you choose.
+
+### Use named Paper constants
+
+`GheAdapters.register` accepts constant names like enum values. For example, `slot-group: ' MainHand '` selects `EquipmentSlotGroup.MAINHAND` and writes `mainhand`. Omitting the field or supplying YAML null selects `ANY`. Unknown names, quoted empty strings and non-string values fail during conversion at the supplied path. The available names come from the running server, so `saddle` fails on Paper 1.21.4 and works on 26.3.
+
+The defaults cover `EquipmentSlotGroup`, `DatapackSource` and, when present, `BedRuleResult` and `FallLocationType`. To adapt another closed set of shared constants, call `GheAdapters.registerConstants(builder, TravelMode.class)` during owner-thread setup before building the factory. Registration initializes the type and indexes its public static final fields of exactly that type. Each value must be a distinct singleton. Use namespaced keys for registry entries. See the [Paper constant inventory](v0.1/paper-constants.md) for the selection criteria.
+
+## Configure a Warps icon
+
+Copy the value of any entry from [the portable item examples](../examples/warps/items.yml) into `warps.<name>.icon` in `warps.yml`. The example file is a catalog for copying, not a second settings file. Open the [typed item reference](v0.1/design.md#item-metadata-and-player-references) for the complete list of sections.
+
+This pickaxe spends four durability points at creation and then takes no damage from mining. The first matching speed rule wins. The tag name excludes the leading hash.
+
+```yaml
+icon:
+  material: minecraft:diamond_pickaxe
+  name: '<gold><warp></gold>'
+  meta:
+    durability:
+      damage: 4
+      max-damage: 2200
+    repair:
+      cost: 2
+    tool:
+      default-mining-speed: 2
+      damage-per-block: 0
+      rules:
+        - blocks: [minecraft:stone]
+          speed: 8
+          correct-for-drops: true
+        - tag: minecraft:mineable/pickaxe
+          speed: 4
+```
+
+A bundle can hold another complete item definition. Placeholders work inside the nested book. Use plain strings for unsigned `writable-book` pages and MiniMessage for signed `written-book` pages.
+
+```yaml
+icon:
+  material: minecraft:bundle
+  meta:
+    bundle:
+      items:
+        - material: minecraft:written_book
+          meta:
+            written-book:
+              title: Atlas
+              author: Explorer
+              generation: original
+              pages: ['<green>Welcome to <warp></green>']
+```
+
+A skull profile uses a UUID. To supply a skin, add a Base64 `textures` property and its optional `signature` under `profile`. Ghe does not fetch the skin. A host that needs a live player must resolve the UUID when needed and handle an offline or unknown player.
+
+```yaml
+icon:
+  material: minecraft:player_head
+  meta:
+    skull:
+      profile:
+        uuid: '123e4567-e89b-12d3-a456-426614174000'
+        name: Explorer
+      note-block-sound: minecraft:entity.fox.ambient
+```
+
+### Additional typed fields
+
+This sword resists fire as a dropped item and grants luck in the main hand. Each attribute has a list of keyed modifiers. Use a unique modifier key for each entry on that attribute.
+
+```yaml
+icon:
+  material: minecraft:iron_sword
+  meta:
+    enchantable: 15
+    damage-resistant: minecraft:is_fire
+    item-flags: [hide_attributes]
+    attribute-modifiers:
+      minecraft:luck:
+        - key: warps:bonus
+          amount: 2
+          operation: add_number
+          slot-group: mainhand
+    persistent-data:
+      warps:destination: {string: spawn}
+      warps:visited: {boolean-value: false}
+```
+
+Use one value type per persistent key. The host still owns its runtime item tags. To configure Adventure mode, use `can-break: [{tag: minecraft:logs}]` or `can-place-on: [{blocks: [minecraft:stone]}]`. Each predicate selects either a block list or a tag. Write tags without a leading hash.
+
+A filtered book needs one alternative per original page. The title and pages remain paired with their original text on the rendered stack.
+
+```yaml
+icon:
+  material: minecraft:written_book
+  meta:
+    written-book:
+      title: Atlas
+      filtered-title: Routes
+      author: Explorer
+      pages: ['<gold>Route to <warp>']
+      filtered-pages: ['Welcome']
+      resolved: true
+```
+
+### Version-specific settings
+
+See the [field-by-field audit](v0.1/item-schema-audit.md) and [26.3 examples](../examples/warps/items-26.3.yml) for damage type lists, individual modifier displays, component visibility, creative mining and skin patches.
+
+Each item field lists its [minimum supported Paper version](v0.1/item-schema-audit.md#minimum-supported-paper-versions). For example, `equippable.equip-on-interact` requires Paper 1.21.5, while `equippable.shearable` and `equippable.shearing-sound` require Paper 26.1.1. Omit unsupported settings even when the intended value is `false`. Paper 26.3 removed `map.color`.
+
+### Additional native components
+
+Use `components` when you need an extra native value. For example, add the following next to `meta` to set a custom data entry.
+
+```yaml
+components:
+  minecraft:custom_data: '{destination:"spawn"}'
+```
+
+Quote each native value as a YAML string containing the part after `=` in a Minecraft `/give` component assignment. For instance, use `minecraft:repair_cost: '3'` for a number or `minecraft:glider: '{}'` for a marker. To remove a sword's default tool behavior, use `minecraft:tool: '@remove'`. Use `'@reset'` to restore the material default. A fresh render also restores omitted settings. Each component has one writer, so choose either `meta.glint` or `minecraft:enchantment_glint_override`.
+
+Use the syntax of the server running the plugin. Minecraft can change native formats and ignore unknown fields within a native value. For equipment, prefer `meta.equippable` and omit `shearable` on 1.21.4. On 26.3, `shearable: false` explicitly disables shearing. See the [item schema and component families](v0.1/design.md#item-metadata-and-player-references).
+
+Load the original YAML on every reload. Config 2.0.1's default normalizer omits scalar zero and false values, so writing its normalized dictionary over the source can lose explicit overrides.
 
 ## Localize host messages
 
@@ -144,6 +286,8 @@ With a typed model, `travel.no-access` maps to `travel.noAccess` under the kebab
 Nested sections merge before Config mapping. Lists replace inherited lists in full. A valid empty string stays empty. A malformed override fails the load. Ghe leaves the source files unchanged.
 
 Select the recipient's locale, then render the chosen message with `TextTemplate` as plain text or an Adventure component. Pass player input as literal text. Keep diagnostic logging independent of the player's locale.
+
+Ghe maintains its diagnostic translations in `DiagnosticMessages.java`. To contribute a locale, add a catalog in record component order and preserve each English template's named placeholders. Hosts choose the operator locale when calling `Diagnostics.format`.
 
 ## Walk through a Warps menu
 

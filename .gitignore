@@ -112,3 +112,7 @@ buildNumber.properties
 # Common working directory
 run/
 references/
+.gradle/
+build/
+run-*/
+!/gradle/wrapper/gradle-wrapper.jar

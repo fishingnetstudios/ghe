@@ -1,0 +1,64 @@
+plugins {
+    `java-library`
+    `maven-publish`
+}
+
+group = "io.github.fishingnetstudios.ghe"
+version = "0.1.0-SNAPSHOT"
+
+repositories {
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/") {
+        content {
+            includeGroup("io.papermc.paper")
+            includeGroup("com.mojang")
+            includeGroup("net.md-5")
+        }
+    }
+    mavenLocal { content { includeGroup("io.github.fishingnetstudios.config") } }
+    maven("https://maven.pkg.github.com/fishingnetstudios/config") {
+        content { includeGroup("io.github.fishingnetstudios.config") }
+        credentials {
+            username = providers.gradleProperty("gpr.user").orElse(providers.environmentVariable("GITHUB_ACTOR")).orNull
+            password = providers.gradleProperty("gpr.key").orElse(providers.environmentVariable("GITHUB_TOKEN")).orNull
+        }
+    }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release = 21
+    options.encoding = "UTF-8"
+}
+
+dependencies {
+    api("io.github.fishingnetstudios.config:config-core:2.0.1")
+    api("org.jetbrains:annotations:26.0.2")
+    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    testImplementation("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("ghe") {
+            from(components["java"])
+        }
+    }
+    repositories {
+        maven {
+            name = "localTest"
+            url = layout.buildDirectory.dir("repo").get().asFile.toURI()
+        }
+    }
+}

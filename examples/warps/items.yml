@@ -1,0 +1,36 @@
+# Copy an entry value to warps.<name>.icon in warps.yml.
+book: {material: minecraft:enchanted_book, meta: {stored-enchantments: {levels: {minecraft:sharpness: 3}}}}
+armor: {material: minecraft:leather_chestplate, meta: {armor-trim: {material: minecraft:gold, pattern: minecraft:coast}, leather-armor: {color: '#804020'}}}
+stand: {material: minecraft:armor_stand, meta: {armor-stand: {invisible: true, show-arms: true, small: true, marker: false, no-base-plate: true}}}
+banner: {material: minecraft:white_banner, meta: {banner: {patterns: [{pattern: minecraft:stripe_center, color: blue}]}}}
+shield: {material: minecraft:shield, meta: {shield: {base-color: red}, banner: {patterns: [{pattern: minecraft:circle, color: black}]}}}
+stairs: {material: minecraft:oak_stairs, meta: {block-data: {properties: {facing: north, waterlogged: 'false'}}}}
+box: {material: minecraft:shulker_box, meta: {block-state: {contents: [{slot: 3, item: {material: minecraft:apple, amount: 2}}]}}}
+sign: {material: minecraft:oak_sign, meta: {block-state: {waxed: true, front-color: blue, back-color: black, front-glowing: true, back-glowing: false, front: ['<gold>Welcome', '<warp>'], back: ['Return']}}}
+spawner: {material: minecraft:spawner, meta: {block-state: {spawner: {delay: 30, min-spawn-delay: 80, max-spawn-delay: 160, spawn-count: 2, max-nearby-entities: 5, required-player-range: 12, spawn-range: 3}, spawned-type: minecraft:zombie}}}
+draft: {material: minecraft:writable_book, meta: {writable-book: {filtered-pages: [Draft], pages: ['First draft']}}}
+signed: {material: minecraft:written_book, meta: {written-book: {title: Atlas, author: Explorer, filtered-title: Routes, filtered-pages: ['Welcome'], resolved: true, generation: original, pages: ['<gold>Route to <warp>']}}}
+knowledge: {material: minecraft:knowledge_book, meta: {knowledge-book: {recipes: [minecraft:stick]}}}
+bundle: {material: minecraft:bundle, meta: {bundle: {items: [{material: minecraft:compass, name: '<green><warp>', meta: {glint: true}}]}}}
+bow: {material: minecraft:crossbow, meta: {crossbow: {projectiles: [{material: minecraft:arrow}]}}}
+compass: {material: minecraft:compass, meta: {compass: {lodestone: {world: minecraft:overworld, x: 1, y: 70, z: 3}, tracked: false}}}
+map: {material: minecraft:filled_map, meta: {map: {id: 7, scaling: true}}}
+star: {material: minecraft:firework_star, meta: {firework-star: {effect: {shape: ball, colors: ['#FF0000']}}}}
+rocket: {material: minecraft:firework_rocket, meta: {firework: {power: 2, effects: [{shape: burst, colors: ['#00FF00'], trail: true}]}}}
+potion: {material: minecraft:potion, meta: {potion: {base: minecraft:swiftness, color: '#00AAFF', effects: [{effect: minecraft:speed, duration: 60, amplifier: 1}]}}}
+stew: {material: minecraft:suspicious_stew, meta: {suspicious-stew: {effects: [{effect: minecraft:speed, duration: 80}]}}}
+omen: {material: minecraft:ominous_bottle, meta: {ominous-bottle: {amplifier: 3}}}
+axolotl: {material: minecraft:axolotl_bucket, meta: {axolotl-bucket: {variant: blue}}}
+fish: {material: minecraft:tropical_fish_bucket, meta: {tropical-fish-bucket: {pattern: kob, body-color: orange, pattern-color: white}}}
+egg: {material: minecraft:pig_spawn_egg, meta: {spawn-egg: {entity: minecraft:fox, snapshot: {silent: true, glowing: true, no-ai: false}}}}
+head: {material: minecraft:player_head, meta: {skull: {profile: {uuid: '123e4567-e89b-12d3-a456-426614174000', name: Explorer, properties: [{name: badge, value: explorer}]}, note-block-sound: minecraft:entity.fox.ambient}}}
+horn: {material: minecraft:goat_horn, meta: {instrument: {key: minecraft:sing_goat_horn}}}
+disc: {material: minecraft:music_disc_cat, meta: {jukebox-playable: {show-in-tooltip: false, song: minecraft:blocks}}}
+food: {material: minecraft:apple, meta: {food: {nutrition: 5, saturation: 2.5, always-edible: true}, use-cooldown: {seconds: 1.5, group: warps:travel}}}
+pick: {material: minecraft:diamond_pickaxe, meta: {durability: {damage: 4, max-damage: 2200}, repair: {cost: 2}, tool: {default-mining-speed: 2, damage-per-block: 0, rules: [{blocks: [minecraft:stone], speed: 8, correct-for-drops: true}, {tag: minecraft:mineable/pickaxe, speed: 4}]}}}
+model: {material: minecraft:carved_pumpkin, meta: {equippable: {slot: head, allowed-entities: [minecraft:player], equip-sound: minecraft:item.armor.equip_iron, swappable: false}, custom-model-data: {strings: [spawn], floats: [42.0], flags: [true], colors: ['#77AAFF']}}}
+adventure: {material: minecraft:stone, meta: {can-break: [{tag: minecraft:logs}], can-place-on: [{blocks: [minecraft:dirt]}]}}
+lucky: {material: minecraft:iron_sword, meta: {enchantable: 15, damage-resistant: minecraft:is_fire, item-flags: [hide_attributes], attribute-modifiers: {minecraft:luck: [{key: warps:bonus, amount: 2, operation: add_number, slot-group: mainhand}]}}}
+drink: {material: minecraft:apple, meta: {hide-tooltip: true, use-remainder: {material: minecraft:glass_bottle}}}
+markers: {material: minecraft:filled_map, meta: {map: {id: 7, decorations: {home: {type: minecraft:red_marker, x: 12, z: 3, rotation: 90}}}}}
+custom: {material: minecraft:feather, meta: {persistent-data: {warps:destination: {string: spawn}, warps:visited: {boolean-value: false}, warps:ids: {integers: [1, 2]}}}}

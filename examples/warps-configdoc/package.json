@@ -1,0 +1,13 @@
+{
+  "name": "warps-configdoc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs:dev": "configdocgen dev",
+    "docs:build": "configdocgen build",
+    "docs:preview": "configdocgen preview"
+  },
+  "devDependencies": {
+    "@fishingnetstudios/config-docgen": "1.0.0"
+  }
+}
