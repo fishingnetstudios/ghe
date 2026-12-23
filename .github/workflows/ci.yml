@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Ghe and Warps (Java 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build and test Ghe, then package Warps against its Maven publication
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sh ./gradlew build publishAllPublicationsToLocalTestRepository
+          sh ./gradlew -p examples/warps build shadowJar
+
+      - name: Check the shaded plugin
+        run: |
+          jar tf examples/warps/build/libs/*-all.jar > build/entries.txt
+          for entry in paper-plugin.yml example/warps/WarpsPlugin.class \
+            example/warps/lib/ghe/config/ConfigLoader.class \
+            example/warps/lib/config/ConfigFactory.class; do
+            grep -Fxq "$entry" build/entries.txt || { echo "Missing $entry"; exit 1; }
+          done
+          if grep -E '^(org/bukkit|io/papermc/paper|net/kyori/adventure|com/google/common|io/github/fishingnetstudios)/' build/entries.txt; then
+            echo "Found server libraries or unrelocated dependencies in Warps"
+            exit 1
+          fi

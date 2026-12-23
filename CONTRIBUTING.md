@@ -7,6 +7,12 @@
 - Keep pull requests focused. Link the related issue if there is one, explain what changed and why, and describe how you verified the change.
 - For code changes, run the relevant checks and add tests for new behavior or bug fixes when appropriate. Update any documentation affected by the change.
 
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on pull requests, pushes to `main` and manual dispatches. It tests Ghe on Java 21, publishes to the runner's local Maven repository, builds Warps against that publication and checks the shaded JAR. See the [Warps guide](docs/usage.md#build-and-run-the-warps-example) for local builds and manual Paper runtime checks.
+
+Both builds read Config from GitHub Packages. Maintainers should grant this repository read access under **Manage Actions access** for the Config package and its parent POM if needed. The workflow uses the built-in `GITHUB_TOKEN`.
+
 ## Optional Minecraft client setup
 
 Skip this step for normal Ghe and Warps builds. If you need local Minecraft sources for debugging, the standalone [Fabric Loom](https://docs.fabricmc.net/develop/loom/) build downloads the published Gradle plugin from Fabric Maven. You don't need to clone Loom or install a mod.
