@@ -41,6 +41,21 @@ Keep Ghe in one Gradle library module compiled against Paper 1.21.4. The Warps e
 
 When a tool or version is unavailable, check versioned Javadocs, source and the local `references/docs/` checkout. State any remaining uncertainty. Newer documentation alone cannot establish 1.21.4 compatibility.
 
+## Debug Minecraft client behavior
+
+When a Paper event or packet does not explain what a player sees, inspect the affected vanilla client version. Reuse `tools/minecraft-client/build/sources/<version>/` if present. Otherwise run the standalone Loom build from the repository root with JDK 25. Use `.\gradlew.bat` on Windows.
+
+```sh
+./gradlew -p tools/minecraft-client clientSources -PminecraftVersion=1.21.4
+rg --no-ignore -n 'handleOpenScreen|MenuScreens\.create' tools/minecraft-client/build/sources/1.21.4/net/minecraft/client
+```
+
+Replace both occurrences of `1.21.4` with `26.3` for the newer client. Loom uses official Mojang mappings for 1.21.4 and unobfuscated names for 26.3. The generated tree is ignored by Git, so scope `--no-ignore` to the version you need.
+
+For example, trace container opening from `ClientPacketListener.handleOpenScreen` into `MenuScreens.create`. The tree includes shared and server classes. Follow packet definitions under `net/minecraft/network/protocol` and verify which side executes each call. Cite the client version, class, method and local line numbers. Treat decompiled behavior as version-specific evidence and keep Ghe on public Paper APIs.
+
+Keep game files, mappings and generated sources local. Do not commit them or copy them into reports or external tools. Summarize findings in your own words.
+
 ## Work with Config 2.x
 
 - Prefer kebab-case in example YAML. The host selects `NamingPolicy.KEBAB_CASE` through `ConfigFactory.Builder#useNamingPolicy`. Config's default preserves Java names. Register Ghe adapters on the host builder and preserve its policy across nested schemas.

@@ -7,6 +7,25 @@
 - Keep pull requests focused. Link the related issue if there is one, explain what changed and why, and describe how you verified the change.
 - For code changes, run the relevant checks and add tests for new behavior or bug fixes when appropriate. Update any documentation affected by the change.
 
+## Optional Minecraft client setup
+
+Skip this step for normal Ghe and Warps builds. If you need local Minecraft sources for debugging, the standalone [Fabric Loom](https://docs.fabricmc.net/develop/loom/) build downloads the published Gradle plugin from Fabric Maven. You don't need to clone Loom or install a mod.
+
+Use **JDK 25** to run Loom for either version. Ghe still targets Java 21. You can ask your coding assistant to set up the sources with a prompt like this one.
+
+> Follow AGENTS.md to prepare local Minecraft 1.21.4 client sources and verify that ClientPacketListener.java is searchable.
+
+To set up manually, run the command for your client version from the repository root. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
+
+```sh
+./gradlew -p tools/minecraft-client clientSources
+./gradlew -p tools/minecraft-client clientSources -PminecraftVersion=26.3
+```
+
+The first command prepares 1.21.4 and the second prepares 26.3. The initial download and decompilation can take several minutes. Open `tools/minecraft-client/build/sources/<version>/` in your editor when the build finishes.
+
+Keep game files, generated sources and mappings local. Do not commit, redistribute or paste them into issues or external tools. Follow the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and the mapping terms printed by Loom. To clear the extracted trees, run `./gradlew -p tools/minecraft-client clean`. Gradle's shared caches remain available.
+
 ## Commit messages
 
 Use `type(scope): short summary`. The scope is optional. Use it when it helps identify the part of Ghe that changed. Write the summary in the imperative, start with a lowercase letter, and omit the trailing period.
