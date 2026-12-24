@@ -1,0 +1,91 @@
+name: Publish Warps configuration docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/warps-configdoc.yml'
+      - 'examples/warps-configdoc/**'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: warps-configdoc-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: '12.29.0'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@fishingnetstudios'
+          cache: pnpm
+          cache-dependency-path: examples/warps-configdoc/pnpm-lock.yaml
+
+      - name: Install ConfigDocGen
+        working-directory: examples/warps-configdoc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the configuration reference
+        working-directory: examples/warps-configdoc
+        run: |
+          pnpm run docs:build --base /ghe/
+          touch dist/.nojekyll
+
+      - name: Publish generated files to gh-pages
+        shell: bash
+        run: |
+          git add -f -- examples/warps-configdoc/dist
+          tree=$(git write-tree --prefix=examples/warps-configdoc/dist/)
+          parent=()
+          pages_ref=$(git ls-remote --heads origin refs/heads/gh-pages)
+          if [[ -n "$pages_ref" ]]; then
+            git fetch --no-tags --depth=1 origin refs/heads/gh-pages
+            if [[ "$tree" == "$(git rev-parse 'FETCH_HEAD^{tree}')" ]]; then
+              echo "The configuration reference is already up to date."
+              exit 0
+            fi
+            parent=(-p FETCH_HEAD)
+          fi
+
+          # Start an orphan history on the first publication.
+          commit=$(git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit-tree "$tree" "${parent[@]}" -m "Publish Warps configuration docs from $GITHUB_SHA")
+          git push origin "$commit:refs/heads/gh-pages"
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: examples/warps-configdoc/dist
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

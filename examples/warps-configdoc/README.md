@@ -38,3 +38,9 @@ pnpm run docs:preview
 ```
 
 Open [the local preview](http://127.0.0.1:4173/) or [the text index](http://127.0.0.1:4173/llms.txt). Run `pnpm run docs:dev` to watch the export and site config while editing.
+
+## Publish to GitHub Pages
+
+The [publishing workflow](../../.github/workflows/warps-configdoc.yml) builds the committed `configdoc.json` for `/ghe/` when this example changes on `main`. You can also run it manually from the Actions tab. It publishes the generated files to the root of `gh-pages` and deploys the same site to GitHub Pages.
+
+Set the repository's **Settings → Pages → Source** to **GitHub Actions** and grant the Ghe repository read access to the Config DocGen package under **Manage Actions access**. The workflow uses the repository's `GITHUB_TOKEN` for the package install and branch push.
