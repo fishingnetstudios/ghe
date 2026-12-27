@@ -1,0 +1,27 @@
+selection:
+  title: "<gold>Pets"
+  layout: ["..D.S.D.X"]
+  components:
+    D:
+      action: pets:dog
+      metadata:
+        pets:type: {string: dog}
+      item: {material: minecraft:bone, name: "<green>Spawn a named dog"}
+    S:
+      action: pets:rename
+      item: {material: minecraft:gray_stained_glass_pane, name: "Place sword, then right-click to rename"}
+      editable:
+        limit: 1
+        materials: [minecraft:wooden_sword, minecraft:stone_sword, minecraft:iron_sword, minecraft:golden_sword, minecraft:diamond_sword, minecraft:netherite_sword]
+    X:
+      action: ghe:close
+      item: {material: minecraft:barrier, name: "<red>Close"}
+naming:
+  mediums: [sign, command]
+  max-length: 32
+  sign:
+    lines: ["", "^ Enter the name"]
+  chat:
+    messages:
+      - "<yellow>Choose a name."
+      - "<green><reply>Click here</reply> to enter it."

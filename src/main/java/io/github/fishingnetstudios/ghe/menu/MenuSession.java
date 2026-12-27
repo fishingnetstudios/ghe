@@ -1,0 +1,432 @@
+package io.github.fishingnetstudios.ghe.menu;
+
+import io.github.fishingnetstudios.ghe.interaction.InteractionService;
+import io.github.fishingnetstudios.ghe.interaction.InterruptionReason;
+import io.github.fishingnetstudios.ghe.interaction.Session;
+import io.github.fishingnetstudios.ghe.interaction.Transition;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
+
+import static com.google.common.base.Preconditions.*;
+
+/**
+ * Main-thread logical inventory. Item access copies stacks. Setting a foreground transfers
+ * responsibility to this session. Use collect to take ownership before replacing it.
+ * @since 0.1.0
+ */
+public final class MenuSession<O> extends Session<O> implements InventoryHolder {
+    public record Address(String region, String key) {
+        public Address {
+            checkNotNull(region);
+            checkNotNull(key);
+        }
+    }
+
+    final Menu<O> menu;
+    private final Map<String, Pages> pages = new HashMap<>();
+    private final Map<Address, ItemStack> contents = new HashMap<>();
+    private final Map<Address, ItemStack> backgrounds = new HashMap<>();
+    private Inventory inventory;
+    private boolean disposed;
+    private boolean attached;
+    private long mapping;
+    private long timeoutTicks;
+
+    MenuSession(Menu<O> menu) {
+        this.menu = menu;
+        menu.regions.forEach((id, region) -> pages.put(id, new Pages(this, id, region)));
+    }
+
+    /** Sets a fresh timeout for each opening before the first use. @since 0.1.0 */
+    public MenuSession<O> timeout(long ticks) {
+        checkState(openCount() == 0, "Menu already initialized");
+        checkArgument(ticks > 0, "Expected positive timeout in ticks");
+        timeoutTicks = ticks;
+        return this;
+    }
+
+    @Override
+    public Inventory getInventory() { return checkNotNull(inventory, "Menu not opened"); }
+
+    @ApiStatus.Internal
+    public boolean owns(InteractionService owner, InventoryView view) {
+        return inventory != null && owner == service() && inventory.equals(view.getTopInventory())
+                && view.getTopInventory().getHolder(false) == this
+                && view.getPlayer() == player();
+    }
+
+    @Override
+    protected void open() {
+        checkState(!disposed && !attached, "Session already open or closed");
+        if (timeoutTicks > 0) scheduleTimeout(timeoutTicks);
+        inventory = plugin().getServer().createInventory(this, menu.layout.length(), menu.title);
+        for (Pages region : pages.values()) {
+            region.open();
+            if (!active()) return;
+        }
+        if (openCount() == 1) menu.initialize.accept(this);
+        if (!active()) return;
+        render();
+        if (!active()) return;
+        attached = true;
+        InventoryView view = player().openInventory(inventory);
+        if (view == null || !owns(service(), player().getOpenInventory())) {
+            attached = false;
+            submit(Transition.interrupt(InterruptionReason.OPEN_REJECTED));
+        }
+    }
+
+    Menu.Cell cell(int slot) {
+        return menu.cells.get(menu.layout.charAt(checkElementIndex(slot, menu.layout.length())));
+    }
+
+    private Pages region(String id) {
+        return checkNotNull(pages.get(id), "Unknown region %s", id);
+    }
+
+    private String target(Menu.Cell cell) {
+        return cell.target() == null ? pages.keySet().iterator().next() : cell.target();
+    }
+
+    private Pages.Position position(int slot) {
+        Menu.Cell cell = cell(slot);
+        return cell == null || cell.region() == null ? null : region(cell.region()).at(slot);
+    }
+
+    public @Nullable Address address(int slot) {
+        Menu.Cell cell = cell(slot);
+        if (cell == null || cell.region() == null) return new Address("", Integer.toString(slot));
+        Pages.Position position = position(slot);
+        return position == null ? null : position.address();
+    }
+
+    public int page(String id) { return region(id).index(); }
+
+    public void refresh(String id) { region(id).refresh(); }
+
+    public void filter(String id, Predicate<Region.Entry> filter) { region(id).filter(filter); }
+
+    /** Changes a private copy and validates it before replacing eager contents. @since 0.1.0 */
+    public void edit(String id, Consumer<List<Region.Entry>> change) {
+        region(id).edit(checkNotNull(change)::accept);
+    }
+
+    public void removeEntry(String id, String key) { region(id).remove(checkNotNull(key)); }
+
+    public @Nullable ItemStack foreground(Address address) {
+        return copy(contents.get(checkNotNull(address)));
+    }
+
+    /**
+     * Replace a retained foreground after editing a detached copy. The old value must still
+     * match and the amount and material must stay unchanged. Works during suspension.
+     * @since 0.1.0
+     */
+    public boolean update(Address address, ItemStack expected, ItemStack replacement) {
+        checkState(!disposed, "Closed menu");
+        checkArgument(!empty(expected) && !empty(replacement) && expected.getType() == replacement.getType()
+                && expected.getAmount() == replacement.getAmount()
+                && replacement.getAmount() <= replacement.getMaxStackSize(), "Expected same material and quantity");
+        if (!expected.equals(contents.get(checkNotNull(address)))) return false;
+        contents.put(address, replacement.clone());
+        render();
+        return true;
+    }
+
+    public @Nullable ItemStack collect(Address address) {
+        checkState(!disposed, "Closed menu");
+        ItemStack taken = contents.remove(checkNotNull(address));
+        render();
+        return taken;
+    }
+
+    public void deposit(int slot, ItemStack item) {
+        Address address = checkNotNull(address(slot), "No logical slot");
+        checkState(!disposed && !frozen(slot) && cell(slot) != null && cell(slot).rules() != null,
+                "Expected active editable slot");
+        checkArgument(!empty(item) && item.getAmount() <= Math.min(item.getMaxStackSize(), cell(slot).rules().limit()),
+                "Invalid amount");
+        checkState(!contents.containsKey(address), "Collect existing item before replacing it");
+        contents.put(address, item.clone());
+        render();
+    }
+
+    public void background(Address address, @Nullable ItemStack icon) {
+        checkState(!disposed, "Closed menu");
+        if (empty(icon)) backgrounds.remove(checkNotNull(address));
+        else backgrounds.put(checkNotNull(address), icon.clone());
+        render();
+    }
+
+    private static boolean empty(ItemStack item) {
+        return item == null || item.isEmpty();
+    }
+
+    private static ItemStack copy(ItemStack item) { return empty(item) ? null : item.clone(); }
+
+    private boolean frozen(int slot) {
+        Menu.Cell cell = cell(slot);
+        return cell != null && (cell.region() != null && region(cell.region()).frozen()
+                || Menu.navigation(cell.action()) && region(target(cell)).frozen());
+    }
+
+    void controls(String id, ItemStack item) {
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            Menu.Cell cell = cell(slot);
+            if (cell != null && Menu.navigation(cell.action()) && id.equals(target(cell))) {
+                inventory.setItem(slot, copy(item));
+            }
+        }
+    }
+
+    void render() {
+        if (disposed || inventory == null || !active()) return;
+        mapping++;
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            Menu.Cell cell = cell(slot);
+            if (cell == null || Menu.navigation(cell.action()) && frozen(slot)) continue;
+            Address address = address(slot);
+            ItemStack display = contents.get(address);
+            if (display == null) display = backgrounds.get(address);
+            if (display == null) {
+                Pages.Position position = position(slot);
+                display = (position == null ? cell.icon() : position.entry().icon()).apply(player());
+                if (!active()) return;
+            }
+            inventory.setItem(slot, copy(display));
+        }
+    }
+
+    @ApiStatus.Internal
+    public void click(InventoryClickEvent event) {
+        int slot = event.getRawSlot();
+        if (!attached || !active() || slot < 0) return;
+        if (slot >= inventory.getSize()) {
+            if (event.isShiftClick()) quickPlace(event);
+            else if (event.getClick() != ClickType.DOUBLE_CLICK
+                    && event.getAction() != org.bukkit.event.inventory.InventoryAction.COLLECT_TO_CURSOR
+                    && event.getAction() != org.bukkit.event.inventory.InventoryAction.MOVE_TO_OTHER_INVENTORY
+                    && event.getAction() != org.bukkit.event.inventory.InventoryAction.UNKNOWN) event.setCancelled(false);
+            return;
+        }
+        handle(event, slot, false);
+    }
+
+    private void handle(InventoryClickEvent event, int slot, boolean fromPlayer) {
+        if (frozen(slot)) return;
+        Address address = address(slot);
+        if (address == null) return;
+        Menu.Cell cell = cell(slot);
+        String action = cell == null ? null : cell.action();
+        String target = Menu.navigation(action) ? target(cell) : null;
+        Pages.Position position = position(slot);
+        Metadata metadata = cell == null ? Metadata.EMPTY : cell.metadata();
+        if (position != null) metadata = position.entry().metadata();
+        Menu.Click<O> click = new Menu.Click<>(this, player(), slot, menu.layout.charAt(slot),
+                action, target, event.getClick(), menu.metadata, metadata, address);
+        long version = mapping;
+        Menu.Decision<O> decision = menu.slots.containsKey(slot) ? menu.slots.get(slot).apply(click) : Menu.Decision.pass();
+        if (!active()) return;
+        if (decision.kind() == Menu.Decision.Kind.PASS && action != null && menu.actions.containsKey(action)) {
+            decision = menu.actions.get(action).apply(click);
+            if (!active()) return;
+        }
+        if (decision.kind() == Menu.Decision.Kind.PASS) decision = menu.handler.apply(click);
+        if (!attached || !active() || version != mapping || frozen(slot)) return;
+        switch (decision.kind()) {
+            case STAY -> { return; }
+            case NAVIGATE -> {
+                submit(decision.transition());
+                return;
+            }
+            case PASS -> {
+                if (target != null) {
+                    region(target).turn(action.equals("ghe:next-page"));
+                    return;
+                }
+                if ("ghe:close".equals(action)) {
+                    submit(Transition.cancel());
+                    return;
+                }
+                if ("ghe:interrupt".equals(action)) {
+                    submit(Transition.interrupt(InterruptionReason.REQUESTED));
+                    return;
+                }
+            }
+            case TRANSFER -> {}
+        }
+        if (cell != null && cell.rules() != null) {
+            if (fromPlayer) insert(event, address, cell.rules());
+            else transfer(event, address, cell.rules());
+        }
+    }
+
+    private boolean approve(Address address, Menu.Rules rules, boolean placing, ItemStack stack) {
+        Menu.Movement move = new Menu.Movement(player(), address, placing, stack.clone());
+        long version = mapping;
+        boolean permitted = placing ? rules.place() && rules.filter().test(stack.clone()) : rules.take();
+        if (!permitted || !menu.before.test(move)) {
+            menu.blocked.accept(move);
+            return false;
+        }
+        return version == mapping && attached && active();
+    }
+
+    private void commit(Address address, ItemStack item, boolean placing, ItemStack moved) {
+        if (empty(item)) contents.remove(address);
+        else contents.put(address, item.clone());
+        render();
+        menu.after.accept(new Menu.Movement(player(), address, placing, moved.clone()));
+    }
+
+    private void quickPlace(InventoryClickEvent event) {
+        ItemStack source = copy(event.getCurrentItem());
+        if (source == null) return;
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            Menu.Cell cell = cell(slot);
+            Address address = address(slot);
+            if (cell == null || cell.rules() == null || frozen(slot) || address == null) continue;
+            Menu.Rules rules = cell.rules();
+            ItemStack current = contents.get(address);
+            if (current != null && !source.isSimilar(current)) continue;
+            int count = current == null ? 0 : current.getAmount();
+            int amount = Math.min(source.getAmount(), Math.min(source.getMaxStackSize(), rules.limit()) - count);
+            if (amount <= 0) continue;
+            if (!rules.place() || !rules.filter().test(source.asQuantity(amount))) continue;
+            handle(event, slot, true);
+            return;
+        }
+    }
+
+    private void insert(InventoryClickEvent event, Address address, Menu.Rules rules) {
+        ItemStack source = copy(event.getCurrentItem());
+        ItemStack current = contents.get(address);
+        if (source == null || current != null && !source.isSimilar(current)) return;
+        int count = current == null ? 0 : current.getAmount();
+        int amount = Math.min(source.getAmount(), Math.min(source.getMaxStackSize(), rules.limit()) - count);
+        if (amount <= 0) return;
+        ItemStack moved = source.asQuantity(amount);
+        if (!approve(address, rules, true, moved) || !source.equals(event.getCurrentItem())) return;
+        event.setCurrentItem(amount == source.getAmount() ? null : source.asQuantity(source.getAmount() - amount));
+        commit(address, source.asQuantity(count + amount), true, moved);
+    }
+
+    private void transfer(InventoryClickEvent event, Address address, Menu.Rules rules) {
+        ItemStack stored = foreground(address);
+        ClickType click = event.getClick();
+        if (event.isShiftClick()) {
+            if (stored != null && approve(address, rules, false, stored)) {
+                ItemStack left = player().getInventory().addItem(stored.clone()).get(0);
+                int amount = stored.getAmount() - (left == null ? 0 : left.getAmount());
+                if (amount > 0) commit(address, left, false, stored.asQuantity(amount));
+            }
+            return;
+        }
+        if (click != ClickType.LEFT && click != ClickType.RIGHT) return;
+        ItemStack cursor = copy(event.getCursor());
+        boolean right = click == ClickType.RIGHT;
+        if (cursor == null) {
+            if (stored == null) return;
+            int amount = right ? (stored.getAmount() + 1) / 2 : stored.getAmount();
+            ItemStack moved = stored.asQuantity(amount);
+            if (!approve(address, rules, false, moved)) return;
+            event.getView().setCursor(moved);
+            commit(address, amount == stored.getAmount() ? null : stored.asQuantity(stored.getAmount() - amount), false, moved);
+        } else if (stored == null || cursor.isSimilar(stored)) {
+            int count = stored == null ? 0 : stored.getAmount();
+            int amount = Math.min(right ? 1 : cursor.getAmount(), Math.min(cursor.getMaxStackSize(), rules.limit()) - count);
+            if (amount <= 0) return;
+            ItemStack moved = cursor.asQuantity(amount);
+            if (!approve(address, rules, true, moved)) return;
+            event.getView().setCursor(amount == cursor.getAmount() ? null : cursor.asQuantity(cursor.getAmount() - amount));
+            commit(address, cursor.asQuantity(count + amount), true, moved);
+        } else if (cursor.getAmount() <= Math.min(cursor.getMaxStackSize(), rules.limit())
+                && approve(address, rules, false, stored) && approve(address, rules, true, cursor)) {
+            event.getView().setCursor(stored);
+            commit(address, cursor, true, cursor);
+            menu.after.accept(new Menu.Movement(player(), address, false, stored));
+        }
+    }
+
+    void removeMissing(String id, Set<String> keys) {
+        Set<Address> addresses = new java.util.HashSet<>(contents.keySet());
+        addresses.addAll(backgrounds.keySet());
+        for (Address address : addresses) {
+            if (id.equals(address.region()) && !keys.contains(address.key())) remove(address);
+        }
+    }
+
+    void remove(Address address) {
+        backgrounds.remove(address);
+        ItemStack stack = contents.remove(address);
+        if (stack != null && !accepted(menu.removal, address, stack)) returnToPlayer(address, stack);
+    }
+
+    private boolean accepted(Menu.Recovery handler, Address address, ItemStack stack) {
+        try {
+            return handler.accept(player(), address, stack.clone());
+        } catch (RuntimeException failure) {
+            plugin().getLogger().log(java.util.logging.Level.SEVERE,
+                    "Uncertain delivery for " + player().getUniqueId() + " at " + address + " of " + stack
+                            + ". Skipping automatic retry.", failure);
+            return true;
+        }
+    }
+
+    private void returnToPlayer(Address address, ItemStack stack) {
+        for (ItemStack rest : player().getInventory().addItem(stack.clone()).values()) {
+            if (!accepted(menu.overflow, address, rest)) {
+                player().getWorld().dropItem(player().getLocation(), rest);
+            }
+        }
+    }
+
+    @ApiStatus.Internal
+    public void closed(InventoryCloseEvent.Reason reason) {
+        if (!attached) return;
+        attached = false;
+        if (reason == InventoryCloseEvent.Reason.PLAYER && active()) submit(Transition.cancel());
+        else service().end(player());
+    }
+
+    @Override
+    protected void suspend(boolean retain) {
+        pages.values().forEach(Pages::stop);
+        if (attached) {
+            attached = false;
+            if (owns(service(), player().getOpenInventory())) player().closeInventory();
+        }
+        if (!retain) {
+            for (Address address : List.copyOf(contents.keySet())) {
+                ItemStack stack = contents.remove(address);
+                if (stack == null) continue;
+                try {
+                    returnToPlayer(address, stack);
+                } catch (RuntimeException failure) {
+                    plugin().getLogger().log(java.util.logging.Level.SEVERE, "Failed to return item to player at slot " + address, failure);
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void close() {
+        if (disposed) return;
+        disposed = true;
+        suspend(false);
+    }
+}

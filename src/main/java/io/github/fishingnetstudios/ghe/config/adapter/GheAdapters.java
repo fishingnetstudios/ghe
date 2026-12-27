@@ -6,6 +6,7 @@ import io.github.fishingnetstudios.config.context.Context;
 import io.github.fishingnetstudios.config.error.InvalidValueException;
 import io.github.fishingnetstudios.ghe.config.internal.ItemCapabilities;
 import io.github.fishingnetstudios.ghe.config.internal.ItemComponentAccess;
+import io.github.fishingnetstudios.ghe.interaction.TextPrompt;
 import io.github.fishingnetstudios.ghe.text.TextTemplate;
 import io.papermc.paper.datapack.DatapackSource;
 import java.lang.invoke.MethodHandles;
@@ -64,6 +65,7 @@ public final class GheAdapters {
         builder.adaptType(Key.class, scalar(Key::asString, value -> Key.key(identifier(value))));
         builder.adaptType(Color.class, scalar(GheAdapters::formatColor, GheAdapters::color));
         builder.adaptType(TextTemplate.class, scalar(TextTemplate::source, TextTemplate::new));
+        enumType(builder, TextPrompt.Medium.class);
         enumType(builder, Sound.Source.class);
         enumType(builder, FireworkEffect.Type.class);
         enumType(builder, DyeColor.class);

@@ -81,6 +81,17 @@ public final class ValidationContext {
     }
 
     /**
+     * Reports a constraint failure at a supplied list element using its original source path.
+     *
+     * @since 0.1.0
+     */
+    public ConfigException elementError(String field, int index, String key, Map<String, String> arguments,
+                                        String english) {
+        YamlNode element = source(field).list().get(index);
+        return new ConfigException(key, arguments, element.file(), element.path(), english, null);
+    }
+
+    /**
      * Runs a read-only check on the owner before the candidate becomes available.
      *
      * @since 0.1.0

@@ -1,0 +1,421 @@
+package io.github.fishingnetstudios.ghe.interaction;
+
+import io.github.fishingnetstudios.ghe.menu.MenuSession;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import io.papermc.paper.event.player.PlayerOpenSignEvent;
+import io.papermc.paper.math.Position;
+import org.bukkit.block.sign.Side;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerEditBookEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
+
+import static com.google.common.base.Preconditions.*;
+
+/**
+ * One service per enabled host. Call on the Paper main thread. Invalidate after a successful
+ * reload and close on disable. Closing ends all stacks without invoking stale continuations.
+ * {@snippet :
+ * InteractionService interactions = new InteractionService(plugin);
+ * interactions.open(player, menu, player.getUniqueId(), result -> handle(result));
+ * }
+ * @since 0.1.0
+ */
+public final class InteractionService implements AutoCloseable, Listener {
+    final Plugin plugin;
+    final PromptSupport prompts;
+    int nextPosition;
+    private static final int OPERATIONS_PER_TICK = 32;
+    private final Map<UUID, PlayerQueue> queues = new HashMap<>();
+    private final Map<UUID, Integer> used = new HashMap<>();
+    private int budgetTick;
+    private final int maxStackSize;
+    private final Map<Player, Consumer<String>> chat = new ConcurrentHashMap<>();
+    private boolean closed;
+    private boolean resetting;
+
+    /** Allow up to 16 sessions per player, including the root. @since 0.1.0 */
+    public InteractionService(Plugin plugin) {
+        this(plugin, 16);
+    }
+
+    /**
+     * Limit each player's stack to {@code maxStackSize} sessions, including suspended parents.
+     * {@snippet :
+     * InteractionService interactions = new InteractionService(plugin, 8);
+     * }
+     * @throws IllegalArgumentException if the limit is less than one
+     * @since 0.1.0
+     */
+    public InteractionService(Plugin plugin, int maxStackSize) {
+        this.plugin = checkNotNull(plugin, "plugin");
+        checkArgument(maxStackSize > 0, "Expected positive maxStackSize, got %s", maxStackSize);
+        this.maxStackSize = maxStackSize;
+        checkState(plugin.getServer().isPrimaryThread() && plugin.isEnabled(), "Start on the enabled host's main thread");
+        try {
+            prompts = new PromptSupport(this);
+            plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        } catch (RuntimeException | Error failure) {
+            HandlerList.unregisterAll(this);
+            throw failure;
+        }
+    }
+
+    /**
+     * Start a root for an online viewer on the main thread. Reentrant requests wait in FIFO order.
+     * Admission failures, including an occupied stack, reach the completion handler as interruptions.
+     * Forced termination discards outstanding requests and callbacks.
+     * @since 0.1.0
+     */
+    public <I, O> void open(Player player, Flow<I, O> flow, I input, Consumer<InvocationResult<O>> completion) {
+        checkNotNull(player, "player");
+        checkNotNull(flow, "flow");
+        checkNotNull(completion, "completion");
+        checkState(plugin.getServer().isPrimaryThread(), "Open on main thread");
+        PlayerQueue queue = queues.computeIfAbsent(player.getUniqueId(), id -> new PlayerQueue(this, player));
+        Consumer<InvocationResult<O>> notifyRoot = result -> {
+            try {
+                completion.accept(result);
+            } catch (RuntimeException failure) {
+                // A rejected request's callback must not tear down the occupying stack.
+                plugin.getLogger().log(Level.SEVERE, "Root completion failed for " + queue.id, failure);
+            }
+        };
+        queue.enqueue(false, () -> {
+            if (closed || resetting || !plugin.isEnabled()) {
+                notifyRoot.accept(new InvocationResult.Interrupted<>(InterruptionReason.SERVICE_UNAVAILABLE));
+            } else if (!player.isOnline() || player != queue.player) {
+                notifyRoot.accept(new InvocationResult.Interrupted<>(InterruptionReason.VIEWER_OFFLINE));
+            } else if (!queue.stack.isEmpty()) {
+                notifyRoot.accept(new InvocationResult.Interrupted<>(InterruptionReason.STACK_OCCUPIED));
+            } else {
+                Session<O> session;
+                try {
+                    session = checkNotNull(flow.start(player, input), "session");
+                    checkState(session.state == Session.State.NEW, "Expected a fresh root session");
+                } catch (RuntimeException failure) {
+                    plugin.getLogger().log(Level.WARNING, "Root flow creation failed", failure);
+                    if (!queue.ending) notifyRoot.accept(new InvocationResult.Interrupted<>(InterruptionReason.OPEN_FAILED));
+                    return;
+                }
+                if (queue.ending) return;
+                if (!player.isOnline()) {
+                    notifyRoot.accept(new InvocationResult.Interrupted<>(InterruptionReason.VIEWER_OFFLINE));
+                    return;
+                }
+                start(queue, session, notifyRoot);
+            }
+        });
+    }
+
+    // Keep the tick's budget even if an end request removes the entire queue.
+    boolean reserve(UUID id, int tick) {
+        if (tick != budgetTick) {
+            used.clear();
+            budgetTick = tick;
+        }
+        int count = used.getOrDefault(id, 0);
+        if (count >= OPERATIONS_PER_TICK) return false;
+        used.put(id, count + 1);
+        return true;
+    }
+
+    void release(PlayerQueue queue) {
+        queues.remove(queue.id, queue);
+    }
+
+    Session<?> current(Player player) {
+        PlayerQueue queue = queues.get(player.getUniqueId());
+        return queue == null || queue.ending ? null : queue.stack.peek();
+    }
+
+    private <O> void start(PlayerQueue queue, Session<O> session, Consumer<InvocationResult<O>> completion) {
+        session.attach(this, queue.player, completion);
+        queue.stack.push(session);
+        activate(queue, session);
+    }
+
+    private void activate(PlayerQueue queue, Session<?> session) {
+        try {
+            session.activate();
+        } catch (RuntimeException failure) {
+            plugin.getLogger().log(Level.WARNING, "Failed to open interaction", failure);
+            if (session.active()) session.submit(Transition.interrupt(InterruptionReason.OPEN_FAILED));
+            else if (!queue.ending) queue.end();
+        }
+    }
+
+    void failed(PlayerQueue queue, RuntimeException failure) {
+        plugin.getLogger().log(Level.SEVERE, "Interaction failed for " + queue.id, failure);
+        if (!queue.ending) queue.end();
+    }
+
+    void guard(Session<?> session, Runnable action) {
+        guard(session, action, false);
+    }
+
+    private void guard(Session<?> session, Runnable action, boolean inventoryClick) {
+        PlayerQueue queue = queues.get(session.player().getUniqueId());
+        if (queue == null || !session.active()) return;
+        queue.callback(inventoryClick, () -> {
+            try {
+                action.run();
+            } catch (RuntimeException failure) {
+                failed(queue, failure);
+            }
+        });
+    }
+
+    <O> void submit(Session<O> session, long count, Transition<O> decision) {
+        PlayerQueue queue = queues.get(session.player().getUniqueId());
+        session.stopTasks();
+        chat.remove(session.player());
+        enqueue(queue, session, count, decision, true);
+    }
+
+    private <O> void enqueue(PlayerQueue queue, Session<O> session, long count,
+                             Transition<O> decision, boolean nextTick) {
+        if (queue.ending) return;
+        Session.State expected = session.state;
+        queue.enqueue(nextTick, () -> {
+            if (current(queue.player) != session || session.openCount() != count || session.state != expected) return;
+            if (!queue.player.isOnline()) {
+                queue.end();
+                return;
+            }
+            switch (decision) {
+                case Resume<O> ignored -> {
+                    if (expected != Session.State.SUSPENDED) session.suspend(true);
+                    if (!queue.ending) activate(queue, session);
+                }
+                case Replace<O>(Session<O> next) -> {
+                    checkState(next.state == Session.State.NEW, "Replacement session already used");
+                    pop(queue, session);
+                    if (!queue.ending) start(queue, next, session.completion);
+                }
+                case Finish<O>(InvocationResult<O> result) -> {
+                    pop(queue, session);
+                    if (!queue.ending) session.completion.accept(result);
+                }
+                case Push<?, ?, O> push -> push(queue, session, count, push);
+            }
+        });
+    }
+
+    private <I, T, O> void push(PlayerQueue queue, Session<O> parent, long count, Push<I, T, O> push) {
+        Consumer<InvocationResult<T>> completion = result -> {
+            if (queue.ending || current(queue.player) != parent || parent.openCount() != count) return;
+            Transition<O> next = checkNotNull(push.continuation().apply(result), "parent decision");
+            enqueue(queue, parent, count, next, false);
+        };
+        if (queue.stack.size() >= maxStackSize) {
+            queue.enqueue(true, () -> completion.accept(
+                    new InvocationResult.Interrupted<>(InterruptionReason.STACK_LIMIT_REACHED)));
+            return;
+        }
+        Session<T> child;
+        try {
+            child = checkNotNull(push.flow().start(queue.player, push.input()), "child session");
+            checkState(child.state == Session.State.NEW, "Child session already used");
+        } catch (RuntimeException failure) {
+            plugin.getLogger().log(Level.WARNING, "Child flow creation failed", failure);
+            completion.accept(new InvocationResult.Interrupted<>(InterruptionReason.CHILD_CREATION_FAILED));
+            return;
+        }
+        if (queue.ending) return;
+        if (parent.state != Session.State.SUSPENDED) {
+            parent.state = Session.State.SUSPENDED;
+            parent.suspend(push.retain());
+        }
+        if (!queue.ending) start(queue, child, completion);
+    }
+
+    private void pop(PlayerQueue queue, Session<?> session) {
+        checkState(queue.stack.peek() == session, "Stale session");
+        queue.stack.pop();
+        session.state = Session.State.CLOSED;
+        chat.remove(queue.player);
+        session.stopTasks();
+        session.close();
+    }
+
+    /** Discard pending work immediately. Cleanup waits for the active callback to return. @since 0.1.0 */
+    public void end(Player player) {
+        checkState(plugin.getServer().isPrimaryThread(), "End on main thread");
+        PlayerQueue queue = queues.get(checkNotNull(player, "player").getUniqueId());
+        if (queue != null) queue.end();
+    }
+
+    void clear(PlayerQueue queue) {
+        while (!queue.stack.isEmpty()) {
+            try {
+                pop(queue, queue.stack.peek());
+            } catch (RuntimeException failure) {
+                plugin.getLogger().log(Level.SEVERE, "Interaction cleanup failed for " + queue.id, failure);
+            }
+        }
+    }
+
+    public void invalidate() {
+        checkState(plugin.getServer().isPrimaryThread(), "Invalidate on main thread");
+        if (resetting) return;
+        resetting = true;
+        try {
+            List.copyOf(queues.values()).forEach(PlayerQueue::end);
+        } finally {
+            resetting = false;
+        }
+    }
+
+    @Override
+    public void close() {
+        checkState(plugin.getServer().isPrimaryThread(), "Close on main thread");
+        if (closed) return;
+        closed = true;
+        invalidate();
+        HandlerList.unregisterAll(this);
+    }
+
+    @EventHandler
+    public void quit(PlayerQuitEvent event) {
+        end(event.getPlayer());
+    }
+
+    @EventHandler
+    public void changedWorld(PlayerChangedWorldEvent event) {
+        end(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void drop(PlayerDropItemEvent event) {
+        TextPrompt.Active active = bookOwner(event.getPlayer());
+        if (active != null && active.issued(event.getItemDrop().getItemStack())) event.setCancelled(true);
+    }
+
+    private TextPrompt.Active bookOwner(Player player) {
+        Session<?> current = current(player);
+        return current instanceof TextPrompt.Active active ? active : null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void death(PlayerDeathEvent event) {
+        TextPrompt.Active active = bookOwner(event.getPlayer());
+        if (active != null) event.getDrops().removeIf(active::issued);
+        end(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void signOpened(PlayerOpenSignEvent event) {
+        TextPrompt.Active active = prompt(event.getPlayer());
+        if (active != null && (event.getSide() != Side.FRONT
+                || !active.matches(Position.block(event.getSign().getLocation())))) end(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void signChanged(SignChangeEvent event) {
+        if (prompts.signs != null || event.getSide() != Side.FRONT) return;
+        TextPrompt.Active active = prompt(event.getPlayer());
+        if (active == null || !active.matches(Position.block(event.getBlock().getLocation()))) return;
+        event.setCancelled(true);
+        active.sign(event.lines());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void click(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player player) {
+            TextPrompt.Active active = bookOwner(player);
+            if (active != null && (active.issued(event.getCurrentItem()) || active.issued(event.getCursor()))) {
+                event.setCancelled(true);
+            }
+        }
+        if (event.getView().getTopInventory().getHolder(false) instanceof MenuSession<?> menu
+                && menu.owns(this, event.getView())) {
+            boolean blocked = event.isCancelled();
+            event.setCancelled(true);
+            Session<?> session = current((Player) event.getWhoClicked());
+            if (!blocked && session != null && session.active() && session == menu) {
+                guard(session, () -> menu.click(event), true);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void drag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder(false) instanceof MenuSession<?> menu
+                && menu.owns(this, event.getView())
+                && event.getRawSlots().stream().anyMatch(slot -> slot < event.getView().getTopInventory().getSize())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        if (event.getInventory().getHolder(false) instanceof MenuSession<?> menu && menu.owns(this, event.getView())) {
+            menu.closed(event.getReason());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent event) {
+        if (event.getPlayer() instanceof Player player) {
+            Session<?> current = current(player);
+            if (current == null) return;
+            if (current instanceof TextPrompt.Active
+                    || current instanceof MenuSession<?> menu && !menu.owns(this, event.getView())) {
+                end(player);
+            }
+        }
+    }
+
+    TextPrompt.Active prompt(Player player) {
+        Session<?> session = current(player);
+        return session instanceof TextPrompt.Active active && active.active() ? active : null;
+    }
+
+    void capture(TextPrompt.Active prompt) {
+        long count = prompt.openCount();
+        chat.put(prompt.player(), message -> prompt.dispatch(count, () -> prompt.answer(message)));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onChat(AsyncChatEvent event) {
+        if (!event.isAsynchronous()) return;
+        Consumer<String> reply = chat.remove(event.getPlayer());
+        if (reply == null) return;
+        event.setCancelled(true);
+        String message = event.signedMessage().message();
+        reply.accept(message);
+    }
+
+    /** Routes a host command's token and greedy text argument. @since 0.1.0 */
+    public boolean reply(Player player, String token, String text) {
+        checkState(plugin.getServer().isPrimaryThread(), "Reply on main thread");
+        TextPrompt.Active prompt = prompt(checkNotNull(player, "player"));
+        return prompt != null && prompt.reply(checkNotNull(token, "token"), checkNotNull(text, "text"));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void book(PlayerEditBookEvent event) {
+        TextPrompt.Active active = prompt(event.getPlayer());
+        if (active != null) active.book(event);
+    }
+}

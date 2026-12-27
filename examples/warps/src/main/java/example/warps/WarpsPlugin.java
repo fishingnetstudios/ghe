@@ -6,6 +6,14 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.github.fishingnetstudios.ghe.concurrent.Prepared;
 import io.github.fishingnetstudios.ghe.config.ConfigException;
 import io.github.fishingnetstudios.ghe.config.ConfigLoader;
+import io.github.fishingnetstudios.ghe.config.model.MenuConfig;
+import io.github.fishingnetstudios.ghe.config.model.TextPromptConfig;
+import io.github.fishingnetstudios.ghe.interaction.Flow;
+import io.github.fishingnetstudios.ghe.interaction.InvocationResult;
+import io.github.fishingnetstudios.ghe.interaction.InteractionService;
+import io.github.fishingnetstudios.ghe.interaction.InterruptionReason;
+import io.github.fishingnetstudios.ghe.interaction.Transition;
+import io.github.fishingnetstudios.ghe.menu.Menu;
 import io.github.fishingnetstudios.ghe.i18n.Diagnostics;
 import io.github.fishingnetstudios.ghe.i18n.Translations;
 import io.github.fishingnetstudios.ghe.item.ItemTag;
@@ -50,6 +58,7 @@ public final class WarpsPlugin extends JavaPlugin {
     private long request;
     private boolean accepting;
     private ItemTag<String, String> warpTag;
+    private InteractionService interactions;
 
     @Override
     public void onEnable() {
@@ -57,9 +66,72 @@ public final class WarpsPlugin extends JavaPlugin {
             accepting = true;
         }
         warpTag = new ItemTag<>(new NamespacedKey(this, "warp"), PersistentDataType.STRING);
-        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
-                event -> event.registrar().register(warpsCommand(), "Travel to a configured warp"));
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+            event.registrar().register(warpsCommand(), "Travel to a configured warp");
+            event.registrar().register(Commands.literal("warpspet")
+                    .requires(source -> source.getSender() instanceof Player player && player.hasPermission("warps.pet"))
+                    .executes(context -> pets((Player) context.getSource().getSender()))
+                    .then(Commands.literal("reply").then(Commands.argument("token", StringArgumentType.word())
+                            .then(Commands.argument("name", StringArgumentType.greedyString())
+                                    .executes(context -> active != null && interactions.reply((Player) context.getSource().getSender(),
+                                            StringArgumentType.getString(context, "token"),
+                                            StringArgumentType.getString(context, "name")) ? 1 : 0))))
+                    .build(), "Spawn a named dog");
+        });
         reload();
+    }
+
+    private int pets(Player player) {
+        ConfigSnapshot snapshot = active;
+        if (snapshot == null) return 0;
+        interactions.end(player);
+        interactions.open(player, snapshot.pets().flow, player.getUniqueId(), result -> {
+            if (result instanceof InvocationResult.Success<String>(String name) && validName(name) && active == snapshot
+                    && player.isOnline() && player.hasPermission("warps.pet")) {
+                player.getWorld().spawn(player.getLocation(), org.bukkit.entity.Wolf.class, dog -> {
+                    dog.setOwner(player);
+                    dog.customName(Component.text(name));
+                    dog.setCustomNameVisible(true);
+                });
+            }
+        });
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static boolean validName(String name) {
+        return !name.isBlank() && name.length() <= 32 && name.chars().noneMatch(Character::isISOControl);
+    }
+
+    private static final class Pets {
+        private MenuConfig selection;
+        private TextPromptConfig naming;
+        private transient Flow<UUID, String> flow;
+
+        private void bind(InteractionService service) {
+            Flow<String, String> names = naming.render().bind(service, "/warpspet reply");
+            flow = selection.<String>builder().action("pets:dog", click -> {
+                String type = click.metadata().get(NamespacedKey.fromString("pets:type"), String.class);
+                if (!"dog".equals(type)) return Menu.Decision.stay();
+                return Menu.Decision.go(Transition.push(names, "", true, result -> switch (result) {
+                        case InvocationResult.Success<String>(String name) -> Transition.complete(name);
+                        case InvocationResult.Cancelled<String> ignored -> Transition.resume();
+                        case InvocationResult.Interrupted<String>(InterruptionReason reason) -> Transition.interrupt(reason);
+                    }));
+            }).action("pets:rename", click -> {
+                ItemStack sword = click.session().foreground(click.address());
+                if (sword == null || !click.type().isRightClick()) return Menu.Decision.pass();
+                if (!sword.getType().name().endsWith("_SWORD")) return Menu.Decision.stay();
+                return Menu.Decision.go(Transition.push(names, "", true, result -> {
+                    if (result instanceof InvocationResult.Success<String>(String name) && validName(name)
+                            && click.player().hasPermission("warps.pet")) {
+                        ItemStack renamed = sword.clone();
+                        renamed.editMeta(meta -> meta.displayName(Component.text(name)));
+                        click.session().update(click.address(), sword, renamed);
+                    }
+                    return Transition.resume();
+                }));
+            }).build().flow();
+        }
     }
 
     private LiteralCommandNode<CommandSourceStack> warpsCommand() {
@@ -179,20 +251,38 @@ public final class WarpsPlugin extends JavaPlugin {
         Translations<Messages> translations = candidate.include(Translations.prepare(loader, Messages.class,
                 messages, Map.of(Locale.of("vi"), vietnamese,
                         Locale.forLanguageTag("vi-VN"), folder.resolve("messages-vi-VN.yml"))));
-        return candidate.build(new ConfigSnapshot(prepared.warps(), translations));
+        Path petsFile = folder.resolve("pets.yml");
+        ConfigLoader.copyDefault(petsFile, () -> getResource("pets.yml"));
+        Pets pets = candidate.include(loader.prepare(petsFile, Pets.class));
+        return candidate.build(new ConfigSnapshot(prepared.warps(), translations, pets));
     }
 
     private void finish(long id, ConfigSnapshot snapshot, Throwable failure) {
         synchronized (publication) {
-            if (!accepting || id != request) {
-                return;
+            if (!accepting || id != request) return;
+        }
+        InteractionService started = null;
+        if (failure == null) {
+            try {
+                if (interactions == null) started = new InteractionService(this);
+                snapshot.pets().bind(started == null ? interactions : started);
+            } catch (RuntimeException invalid) {
+                failure = invalid;
             }
-            pending = null;
-            if (failure == null) {
+        }
+        boolean current;
+        synchronized (publication) {
+            current = accepting && id == request;
+            if (current) pending = null;
+            if (current && failure == null) {
+                if (started != null) interactions = started;
                 active = snapshot;
             }
         }
+        if (started != null && (!current || failure != null)) started.close();
+        if (!current) return;
         if (failure == null) {
+            interactions.invalidate();
             getLogger().info("Loaded " + snapshot.warps().size() + " warps.");
             return;
         }
@@ -277,10 +367,11 @@ public final class WarpsPlugin extends JavaPlugin {
         if (outstanding != null) {
             outstanding.cancel(false);
         }
+        if (interactions != null) interactions.close();
         travels.clear();
     }
 
-    private record ConfigSnapshot(Map<String, Settings.Warp> warps, Translations<Messages> messages) {
+    private record ConfigSnapshot(Map<String, Settings.Warp> warps, Translations<Messages> messages, Pets pets) {
     }
 
     private static final class Travel {

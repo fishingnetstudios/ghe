@@ -74,6 +74,18 @@ public final class PersistentValueConfig implements GheModel {
         }
     }
 
+    /**
+     * Returns the validated scalar or a detached copy of its array.
+     * @since 0.1.0
+     */
+    public Object value() {
+        if (bytes != null) return bytes.clone();
+        if (integers != null) return integers.clone();
+        if (longs != null) return longs.clone();
+        return Stream.of(byteValue, shortValue, integer, longValue, floatValue, doubleValue, booleanValue, string)
+                .filter(Objects::nonNull).findFirst().orElseThrow();
+    }
+
     void write(PersistentDataContainer container, NamespacedKey key) {
         if (byteValue != null) {
             container.set(key, PersistentDataType.BYTE, byteValue);

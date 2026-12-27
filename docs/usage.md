@@ -4,6 +4,62 @@ This guide follows the [current design](design.md). Ghe builds with Gradle Kotli
 
 The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin entry point and all gameplay decisions. Distribute the host's shaded JAR as the single installation artifact.
 
+## Open a menu or a nested prompt
+
+The [Warps host](../examples/warps/src/main/java/example/warps/WarpsPlugin.java) binds [pets.yml](../examples/warps/src/main/resources/pets.yml) before publishing a reload. Use `/warpspet` with `warps.pet` (op by default). Either bone requests a name and spawns a tamed wolf. Place a supported sword over the glass and right-click it to rename it. Take it with left-click or close the menu for recovery. Empty input cancels.
+
+Create one `InteractionService` per enabled host on the main thread. Call `invalidate()` after a successful replacement, keep existing sessions on a rejected reload and call `close()` on disable. Each player has an independent stack. A flow creates a fresh session on every invocation. A child returns one typed result. The parent can resume, replace its session, push another step or finish. Ending a stack discards continuations. No session survives disconnect or restart.
+
+```java
+Menu<String> pets = Menu.<String>builder(Component.text("Pets"), "..D...D..")
+        .button('D', new ItemStack(Material.BONE), "pets:dog")
+        .action("pets:dog", click -> Menu.Decision.go(Transition.push(names, "", true,
+                result -> switch (result) {
+                    case InvocationResult.Success<String>(String name) -> Transition.complete(name);
+                    case InvocationResult.Cancelled<String> ignored -> Transition.resume();
+                    case InvocationResult.Interrupted<String>(InterruptionReason reason) -> Transition.interrupt(reason);
+                }))).build();
+interactions.open(player, pets.flow(), player.getUniqueId(), result -> handle(player, result));
+```
+
+For a Config 2 host, replace the builder and button with `selection.<String>builder()` from `MenuConfig`. Bind host behaviors in Java. The menu and each symbol can have independent typed metadata using the same scalar and array fields as item persistent data. Use `click.metadata().get(key, String.class)` for an optional string. Only the host decides what a setting means. Bind actions and regions before calling `build()`. Slots run first, then matching actions, then the menu handler. Only `pass()` continues dispatch. `stay()` vetoes movement and navigation. `transfer()` still enforces the slot rules. Built-ins are `ghe:close`, `ghe:interrupt`, `ghe:previous-page` and `ghe:next-page`. Recheck permissions at the point of use.
+
+### Collect text
+
+Bind `naming.render().bind(interactions, "/warpspet reply")` for a `Flow<String, String>`. The input is initial text. Register the route with token and greedy text arguments and forward them to `interactions.reply(player, token, text)`. Choose the first supported entry in `mediums`. A failed submission never opens a fallback automatically.
+
+```yaml
+mediums: [sign, command]
+sign:
+  lines: ["", "", "^ Enter two lines"]
+  capture-input-until-index: 1
+chat:
+  messages:
+    - "Choose a name."
+    - "<green><reply>Click here</reply> to enter it."
+```
+
+Use `chat.messages` in place of the old singular `chat.message`. Each entry is a MiniMessage template. In command mode only the words inside `<reply>` suggest the current command if any entry uses the tag. Without it Ghe makes each line clickable, preserving explicit click events. Clicking fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Other players and previous openings cannot reuse the token. Java callers can mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`. The tag has no reply action in ordinary chat or book instructions.
+
+Sign input starts at index 0. The last included index defaults to 0 and must be less than `max(1, lines.size())`. Omitted lines, `[]` and `[""]` all give a blank first line. Supply at most four lines. Each configured line from index 0 through the last captured index must be exactly `""` (`Component.empty()` in Java). Put instructions after the input lines. Spaces and formatting tags count as content. Selected lines are joined with newlines, including blank lines, before length validation. Use `captureInputUntilIndex` with Config's default naming policy.
+
+| Entry | Behavior |
+| --- | --- |
+| `sign` | Virtual front-side sign where supported. On 1.21.4 a host can supply a reserved nearby placed sign as the third bind argument. That sign supplies its own lines. Escape and screen replacement can submit changes too. |
+| `command` | Click the suggested command and submit. Commands may be logged. |
+| `chat` | Uses the command route unless `chat.ordinary` is true. Ordinary messages may be broadcast by other plugins or after timeout. Avoid sensitive input. |
+| `book` | Requires a free hotbar slot. Select and open the tagged writable book manually. Editing returns plain pages joined by newlines. |
+
+Timeout is an interruption. Paper cannot detect every client screen replacement. Treat all input as untrusted and confirm consequential operations separately. [Menu confirmation example](v0.1/interaction.md#81-yes-or-no-confirmation)
+
+### Manage contents and pages
+
+Declare `editable: {place: true, take: true, limit: 1}` for a real foreground over a display-only item. Optional `materials` restricts placement. A background never pays out. Use `deposit` for an earned result, or show a background preview until the host consumes inputs with `collect`. A successful collect transfers ownership to the caller. Use `transactions` for veto, completion and rejection callbacks. Left, right and shift-click support foreground transfers. Drags into the menu, double-click collection and number-key swaps into top slots are blocked. A shift deposit targets one eligible slot per click.
+
+Pass true to `Transition.push` to retain deposits or false to return them on suspension. During suspension use `update(address, expected, renamed)` to replace a retained item of the same type and quantity. Closing recovers visible and hidden deposits. Configure `recovery` to claim removed entries or inventory overflow. Return true only after accepting the whole supplied stack. Unclaimed overflow drops at the player. Exceptions are logged as uncertain delivery and require host reconciliation.
+
+Assign the same `region` key to its content symbols and set `target` on protected navigation buttons. Register that key with `builder.region`. Repeated slots determine page capacity. `Region.eager(true, provider)` uses stable keys and supports `edit` and `filter`. False selects absolute positions. `Region.lazy(true, 200, provider)` accepts a page future and times out after 200 ticks. Return detached data and defer item creation to the entry renderer. Use `removeEntry` for permanent lazy removal. Page requests freeze their region and animate its controls. A failed request restores the previous page or leaves an initially empty region. Use `refresh` to retry.
+
 ## Set up the build
 
 Target Java 21 without preview features. Compile against `io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT` to check the minimum API. Use Paper's Adventure, MiniMessage and Guava classes. Set the host descriptor's `api-version` to `'1.21.4'` when targeting this baseline.

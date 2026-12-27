@@ -1,0 +1,663 @@
+package io.github.fishingnetstudios.ghe.interaction;
+
+import io.papermc.paper.threadedregions.scheduler.EntityScheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import io.github.fishingnetstudios.ghe.menu.Region;
+import java.util.concurrent.CompletableFuture;
+import io.github.fishingnetstudios.ghe.menu.Menu;
+import io.github.fishingnetstudios.ghe.menu.MenuSession;
+import io.github.fishingnetstudios.ghe.menu.Metadata;
+import net.kyori.adventure.text.Component;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
+import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.logging.Logger;
+import org.bukkit.Server;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class InteractionServiceTest {
+    private final ArrayDeque<Runnable> tasks = new ArrayDeque<>();
+    private int registrations;
+    private int tick;
+    private boolean rejectScheduling;
+    private boolean online = true;
+    private int inventoryOpens;
+    private int cancellations;
+    private Inventory top;
+    private InventoryView view;
+    private PlayerInventory storage;
+    private ItemStack cursor;
+    private Component message;
+    private final ItemStack[] displayed = new ItemStack[9];
+
+    private static <T> T proxy(Class<T> type, BiFunction<String, Object[], Object> calls) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                (self, method, args) -> switch (method.getName()) {
+                    case "hashCode" -> System.identityHashCode(self);
+                    case "equals" -> self == args[0];
+                    case "toString" -> type.getSimpleName();
+                    default -> calls.apply(method.getName(), args);
+                }));
+    }
+
+    private InteractionService start() {
+        return new InteractionService(plugin());
+    }
+
+    private Plugin plugin() {
+        PluginManager manager = proxy(PluginManager.class, (method, args) -> {
+            if (method.equals("registerEvents")) registrations++;
+            return null;
+        });
+        Server server = proxy(Server.class, (method, args) -> switch (method) {
+            case "isPrimaryThread" -> true;
+            case "getCurrentTick" -> tick;
+            case "getPluginManager" -> manager;
+            case "createInventory" -> {
+                Object holder = args[0];
+                top = proxy(Inventory.class, (name, values) -> switch (name) {
+                    case "getHolder" -> holder;
+                    case "getSize" -> displayed.length;
+                    case "setItem" -> displayed[(int) values[0]] = (ItemStack) values[1];
+                    default -> null;
+                });
+                yield top;
+            }
+            default -> null;
+        });
+        return proxy(Plugin.class, (method, args) -> switch (method) {
+            case "getServer" -> server;
+            case "isEnabled" -> true;
+            case "getLogger" -> Logger.getAnonymousLogger();
+            default -> null;
+        });
+    }
+
+    private Player viewer() {
+        UUID id = UUID.randomUUID();
+        EntityScheduler scheduler = proxy(EntityScheduler.class, (method, args) -> {
+            if (method.equals("execute")) return !rejectScheduling && tasks.add(() -> {
+                tick++;
+                ((Runnable) args[1]).run();
+            });
+            return proxy(ScheduledTask.class, (name, values) -> {
+                if (name.equals("cancel")) cancellations++;
+                return null;
+            });
+        });
+        return proxy(Player.class, (method, args) -> switch (method) {
+            case "getScheduler" -> scheduler;
+            case "sendMessage" -> message = (Component) args[0];
+            case "getOpenInventory" -> view;
+            case "openInventory" -> {
+                inventoryOpens++;
+                yield view;
+            }
+            case "getInventory" -> storage;
+            case "getUniqueId" -> id;
+            case "isOnline" -> online;
+            default -> null;
+        });
+    }
+
+    @Test
+    void commandFallbackAcceptsOnlyOneReplyFromTheCorrectPlayer() {
+        try (InteractionService service = start()) {
+            TextPrompt prompt = new TextPrompt(List.of(TextPrompt.Medium.SIGN,
+                    TextPrompt.Medium.COMMAND), Component.text("Name"), List.of(Component.text("Reply")),
+                    java.util.Collections.nCopies(4, Component.empty()), 0, 32, 200);
+            assertThrows(IllegalArgumentException.class, () -> prompt.bind(service, null));
+            Flow<String, String> names = prompt.bind(service, "/pets reply");
+            List<InvocationResult<String>> results = new ArrayList<>();
+            Player player = viewer();
+            service.open(player, names, "", results::add);
+            String token = message.clickEvent().value().split(" ")[2];
+            assertFalse(service.reply(viewer(), token, "Wrong player"));
+            assertFalse(service.reply(player, "unknown", "Stale"));
+            assertTrue(service.reply(player, token, "Buddy"));
+            assertFalse(service.reply(player, token, "Twice"));
+            tasks.remove().run();
+            assertEquals(List.of(new InvocationResult.Success<>("Buddy")), results);
+            service.open(player, names, "", results::add);
+            assertFalse(service.reply(player, token, "Previous opening"));
+            assertEquals(1, results.size());
+        }
+    }
+
+    @Test
+    void lazyFailureRetryAndSupersededPagePreserveLatestMapping() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            view = proxy(InventoryView.class, (name, args) -> switch (name) {
+                case "getTopInventory" -> top;
+                case "getPlayer" -> player;
+                case "convertSlot" -> args[0];
+                default -> null;
+            });
+            List<CompletableFuture<Region.Page>> requests = new ArrayList<>();
+            List<Throwable> failures = new ArrayList<>();
+            Region source = Region.lazy(true, 100, query -> {
+                CompletableFuture<Region.Page> future = new CompletableFuture<>();
+                requests.add(future);
+                return future;
+            }).loadingItem(frame -> new Stack(7));
+            MenuSession<String> session = Menu.<String>builder(Component.empty(), "CNN......")
+                    .cell('C', new Menu.Cell(p -> new Stack(1), null, Metadata.EMPTY, null, "pets:list", null))
+                    .cell('N', new Menu.Cell(p -> new Stack(2), "ghe:next-page", Metadata.EMPTY, null, null, null))
+                    .region("pets:list", source).onFailure(failures::add).build().session();
+            service.open(player, (p, input) -> session, "", ignored -> fail());
+            assertEquals(7, displayed[1].getAmount());
+            assertEquals(7, displayed[2].getAmount());
+            requests.getFirst().completeExceptionally(new IllegalStateException());
+            tasks.remove().run();
+            assertNull(session.address(0));
+            assertEquals(1, displayed[0].getAmount());
+            assertEquals(2, displayed[1].getAmount());
+            session.refresh("pets:list");
+            Region.Entry first = new Region.Entry("first", p -> new Stack(4), Metadata.EMPTY);
+            requests.getLast().complete(new Region.Page(List.of(first), true));
+            tasks.remove().run();
+            click(service, 1);
+            click(service, 2);
+            assertEquals(3, requests.size());
+            requests.getLast().completeExceptionally(new IllegalArgumentException());
+            tasks.remove().run();
+            assertEquals("first", session.address(0).key());
+            assertEquals(0, session.page("pets:list"));
+            assertEquals(2, failures.size());
+            click(service, 2);
+            session.refresh("pets:list");
+            requests.get(3).complete(new Region.Page(List.of(), false));
+            tasks.remove().run();
+            assertEquals(7, displayed[2].getAmount());
+            assertEquals("first", session.address(0).key());
+            service.invalidate();
+            requests.getLast().complete(new Region.Page(List.of(), false));
+            tasks.remove().run();
+            assertEquals(10, cancellations);
+            assertEquals(2, failures.size());
+        }
+    }
+
+    @Test
+    void identicalBackgroundNeverPaysOutAndRecoveryOnlyReceivesRemainder() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            view = proxy(InventoryView.class, (name, values) -> switch (name) {
+                case "getTopInventory" -> top;
+                case "getPlayer" -> player;
+                case "convertSlot" -> values[0];
+                case "getCursor" -> cursor;
+                case "setCursor" -> cursor = (ItemStack) values[0];
+                default -> null;
+            });
+            storage = proxy(PlayerInventory.class, (name, args) -> {
+                assertEquals("addItem", name);
+                assertEquals(4, ((ItemStack[]) args[0])[0].getAmount());
+                return new java.util.HashMap<>(java.util.Map.of(0, new Stack(1)));
+            });
+            List<Integer> overflow = new ArrayList<>();
+            List<String> order = new ArrayList<>();
+            Menu<String> menu = Menu.<String>builder(Component.empty(), "SS.......")
+                    .cell('S', new Menu.Cell(p -> new Stack(4), "pets:store", Metadata.EMPTY,
+                            new Menu.Rules(true, true, 4, item -> true), null, null))
+                    .slot(1, click -> {
+                        order.add("slot");
+                        return Menu.Decision.stay();
+                    })
+                    .action("pets:store", click -> {
+                        order.add("action");
+                        return Menu.Decision.pass();
+                    })
+                    .onClick(click -> {
+                        order.add("menu");
+                        return Menu.Decision.pass();
+                    })
+                    .recovery((p, address, item) -> false, (p, address, item) -> overflow.add(item.getAmount()))
+                    .build();
+            MenuSession<String> session = menu.session();
+            service.open(player, (p, input) -> session, "", ignored -> fail());
+            cursor = new Stack(6);
+            click(service, 1);
+            assertEquals(6, cursor.getAmount());
+            click(service, 0);
+            assertEquals(List.of("slot", "action", "menu"), order);
+            assertEquals(2, cursor.getAmount());
+            assertEquals(4, displayed[0].getAmount());
+            assertEquals(4, displayed[1].getAmount());
+            assertNull(session.foreground(session.address(1)));
+            assertEquals(4, session.foreground(session.address(0)).getAmount());
+            service.end(player);
+            service.end(player);
+            assertEquals(List.of(1), overflow);
+        }
+    }
+
+    private void click(InteractionService service, int slot) {
+        InventoryClickEvent event = new InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, slot,
+                ClickType.LEFT, InventoryAction.PLACE_ALL);
+        service.click(event);
+        assertTrue(event.isCancelled());
+    }
+
+    private static final class Stack extends ItemStack {
+        private final int count;
+
+        Stack(int count) { this.count = count; }
+
+        @Override public boolean isEmpty() { return count == 0; }
+        @Override public int getAmount() { return count; }
+        @Override public int getMaxStackSize() { return 64; }
+        @Override public Stack clone() { return new Stack(count); }
+        @Override public Stack asQuantity(int amount) { return new Stack(amount); }
+        @Override public boolean isSimilar(ItemStack other) { return other instanceof Stack; }
+    }
+
+    @Test
+    void endInsideOpenDefersCleanupAndPreservesOnlyLaterRoots() {
+        try (InteractionService service = start()) {
+            List<String> calls = new ArrayList<>();
+            Player player = viewer();
+            Flow<String, String> next = (p, input) -> Session.of(session -> calls.add(input));
+            Session<String> first = new Session<>() {
+                protected void open() {
+                    service.open(player, next, "discard", ignored -> fail());
+                    service.end(player);
+                    service.open(player, next, "new", ignored -> fail());
+                    calls.add("return");
+                }
+                protected void close() { calls.add("close"); }
+            };
+            service.open(player, (p, input) -> first, "", ignored -> fail());
+            assertEquals(List.of("return", "close", "new"), calls);
+        }
+    }
+
+    @Test
+    void reentrantFactoryCannotStealRoot() {
+        try (InteractionService service = start()) {
+            List<InvocationResult<String>> results = new ArrayList<>();
+            Player player = viewer();
+            Session<String> root = Session.of(session -> {});
+            service.open(player, (p, input) -> {
+                service.<String, String>open(p, (viewer, value) -> fail("Second factory ran"), "", results::add);
+                return root;
+            }, "", ignored -> fail());
+            assertSame(root, service.current(player));
+            assertEquals(List.of(new InvocationResult.Interrupted<>(InterruptionReason.STACK_OCCUPIED)), results);
+        }
+    }
+
+    @Test
+    void disconnectBeforeDeferredDecisionClosesWithoutCompletion() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            Session<String> root = Session.of(session -> session.submit(Transition.complete("late")));
+            service.open(player, (p, input) -> root, "", ignored -> fail());
+            online = false;
+            tasks.remove().run();
+            assertNull(service.current(player));
+            List<InvocationResult<String>> results = new ArrayList<>();
+            service.open(player, (p, input) -> root, "", results::add);
+            assertEquals(List.of(new InvocationResult.Interrupted<>(InterruptionReason.VIEWER_OFFLINE)), results);
+        }
+    }
+
+    @Test
+    void parentDecisionWaitsWhenChildFinishesAtBudgetBoundary() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            Session<String> parent = Session.of(session -> {});
+            Flow<String, Boolean> child = (p, input) -> Session.of(session -> session.submit(Transition.cancel()));
+            service.open(player, (p, input) -> parent, "", ignored -> fail());
+            parent.submit(Transition.push(child, "", true, result -> {
+                for (int i = 0; i < 31; i++) {
+                    service.open(player, child, "", rejected ->
+                            assertEquals(new InvocationResult.Interrupted<>(InterruptionReason.STACK_OCCUPIED), rejected));
+                }
+                return Transition.resume();
+            }));
+            tasks.remove().run();
+            tasks.remove().run();
+            assertSame(parent, service.current(player));
+            assertFalse(parent.active());
+            assertEquals(1, parent.openCount());
+            tasks.remove().run();
+            assertTrue(parent.active(2));
+        }
+    }
+
+    @Test
+    void explicitEndAndOpenInsideClickWaitForTheNextTick() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            view = proxy(InventoryView.class, (name, args) -> switch (name) {
+                case "getTopInventory" -> top;
+                case "getPlayer" -> player;
+                case "convertSlot" -> args[0];
+                default -> null;
+            });
+            Session<String> next = Session.of(session -> {});
+            Menu<String> menu = Menu.<String>builder(Component.empty(), ".........")
+                    .slot(0, click -> {
+                        service.end(player);
+                        service.open(player, (p, input) -> next, "", ignored -> fail());
+                        return Menu.Decision.stay();
+                    }).build();
+            service.open(player, menu.flow(), player.getUniqueId(), ignored -> fail());
+            click(service, 0);
+            assertEquals(0, next.openCount());
+            tasks.remove().run();
+            assertTrue(next.active());
+        }
+    }
+
+    @Test
+    void menuInitializationCanEndWithoutShowingAnObsoleteView() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            Session<String> replacement = Session.of(session -> {});
+            Menu<String> menu = Menu.<String>builder(Component.empty(), ".........")
+                    .onOpen(session -> {
+                        service.end(player);
+                        service.open(player, (p, input) -> replacement, "", ignored -> fail());
+                    }).build();
+            service.open(player, menu.flow(), player.getUniqueId(), ignored -> fail());
+            assertTrue(replacement.active());
+            assertEquals(0, inventoryOpens);
+        }
+    }
+
+    @Test
+    void shutdownInsideCallbackClosesOnceAndDiscardsQueuedRoots() {
+        InteractionService service = start();
+        Player player = viewer();
+        List<String> calls = new ArrayList<>();
+        Session<String> root = new Session<>() {
+            protected void open() {
+                service.open(player, (p, input) -> fail(), "", ignored -> fail());
+                service.close();
+                calls.add("return");
+            }
+            protected void close() { calls.add("close"); }
+        };
+        service.open(player, (p, input) -> root, "", ignored -> fail());
+        service.close();
+        assertEquals(List.of("return", "close"), calls);
+        assertNull(service.current(player));
+    }
+
+    @Test
+    void budgetSurvivesEndAndDefersOnlyTheBusyPlayerInOrder() {
+        try (InteractionService service = start()) {
+            Player busy = viewer();
+            Player other = viewer();
+            List<String> opened = new ArrayList<>();
+            Flow<String, String> flow = (p, input) -> Session.of(session -> opened.add(input));
+            for (int i = 0; i < 32; i++) {
+                service.open(busy, flow, "first", ignored -> fail());
+                service.end(busy);
+            }
+            assertEquals(32, opened.size());
+            service.open(busy, flow, "next", ignored -> fail());
+            List<InvocationResult<String>> results = new ArrayList<>();
+            service.open(busy, flow, "duplicate", results::add);
+            service.open(other, flow, "independent", ignored -> fail());
+            assertEquals("independent", opened.getLast());
+            assertEquals(33, opened.size());
+            assertEquals(1, tasks.size());
+            tasks.remove().run();
+            assertEquals("next", opened.getLast());
+            assertEquals(List.of(new InvocationResult.Interrupted<>(InterruptionReason.STACK_OCCUPIED)), results);
+        }
+    }
+
+    @Test
+    void retriesConsumeBudgetAndInvalidationDiscardsTheNextRetry() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            Flow<String, String> flow = (p, input) -> Session.of(session -> {});
+            service.open(player, flow, "", ignored -> fail());
+            List<InvocationResult<String>> rejected = new ArrayList<>();
+            service.open(player, flow, "", new java.util.function.Consumer<>() {
+                public void accept(InvocationResult<String> result) {
+                    rejected.add(result);
+                    if (rejected.size() < 70) service.open(player, flow, "", this);
+                }
+            });
+            assertEquals(31, rejected.size());
+            tasks.remove().run();
+            assertEquals(63, rejected.size());
+            service.invalidate();
+            tasks.remove().run();
+            assertEquals(63, rejected.size());
+            assertTrue(tasks.isEmpty());
+        }
+    }
+
+    @Test
+    void continuationCannotResurrectEndedParentOrReplaceNewRoot() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            Session<String> parent = Session.of(session -> {});
+            Session<String> replacement = Session.of(session -> {});
+            Flow<String, String> child = (p, input) -> Session.of(session -> session.submit(Transition.cancel()));
+            service.open(player, (p, input) -> parent, "", ignored -> fail());
+            parent.submit(Transition.push(child, "", true, result -> {
+                service.end(player);
+                service.open(player, (p, input) -> replacement, "", ignored -> fail());
+                return Transition.resume();
+            }));
+            parent.submit(Transition.resume());
+            tasks.remove().run();
+            parent.submit(Transition.cancel());
+            tasks.remove().run();
+            assertEquals(1, parent.openCount());
+            assertTrue(replacement.active());
+            assertTrue(tasks.isEmpty());
+        }
+    }
+
+    @Test
+    void schedulerRejectionClosesPendingSessionOnce() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            List<String> calls = new ArrayList<>();
+            Session<String> session = new Session<>() {
+                protected void open() { submit(Transition.resume()); }
+                protected void close() { calls.add("closed"); }
+            };
+            rejectScheduling = true;
+            service.open(player, (p, input) -> session, "", ignored -> fail());
+            assertNull(service.current(player));
+            assertEquals(List.of("closed"), calls);
+        }
+    }
+
+    @Test
+    void cancellationResumesOnlyItsCallerAndOldCallbacksCannotFinish() {
+        try (InteractionService service = start()) {
+            List<Session<String>> opened = new ArrayList<>();
+            List<InvocationResult<String>> results = new ArrayList<>();
+            Flow<String, String> root = (player, input) -> Session.of(opened::add);
+            Player one = viewer();
+            Player two = viewer();
+            service.open(one, root, "one", results::add);
+            service.open(two, root, "two", results::add);
+            Flow<String, Boolean> child = (player, input) -> Session.of(session -> session.submit(Transition.cancel()));
+            Session<String> parent = opened.getFirst();
+            long first = parent.openCount();
+            assertEquals(1, first);
+            assertTrue(parent.dispatch(first, () -> fail("Stale worker task ran")));
+            Runnable delayed = tasks.remove();
+            parent.submit(Transition.push(child, "", true, result -> {
+                assertInstanceOf(InvocationResult.Cancelled.class, result);
+                return Transition.resume();
+            }));
+            tasks.remove().run();
+            assertFalse(opened.getFirst().active());
+            assertTrue(opened.get(1).active());
+            tasks.remove().run();
+            assertEquals(3, opened.size());
+            assertSame(parent, opened.getLast());
+            assertEquals(2, parent.openCount());
+            assertEquals(1, opened.get(1).openCount());
+            assertFalse(parent.active(first));
+            delayed.run();
+            parent.submit(first, Transition.complete("stale"));
+            assertTrue(parent.dispatch(first, () -> fail("Late worker response ran")));
+            tasks.remove().run();
+            assertTrue(parent.active());
+            opened.getLast().submit(Transition.complete("answer"));
+            opened.getLast().submit(Transition.complete("duplicate"));
+            tasks.remove().run();
+            assertEquals(List.of(new InvocationResult.Success<>("answer")), results);
+            assertTrue(tasks.isEmpty());
+            opened.get(1).submit(Transition.complete("late"));
+            service.invalidate();
+            tasks.remove().run();
+            assertEquals(1, results.size());
+            assertEquals(1, registrations);
+            service.close();
+        }
+    }
+
+    @Test
+    void replacingSessionStartsIndependentCounterAndRejectsOldWork() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            List<InvocationResult<String>> results = new ArrayList<>();
+            Session<String> first = Session.of(session -> {});
+            Session<String> second = Session.of(session -> {});
+            assertEquals(0, first.openCount());
+            service.open(player, (viewer, input) -> first, "", results::add);
+            long count = first.openCount();
+            first.submit(Transition.replace(second));
+            tasks.remove().run();
+            assertEquals(count, second.openCount());
+            assertFalse(first.active(count));
+            assertTrue(second.active(count));
+            first.submit(count, Transition.complete("old"));
+            second.submit(Transition.complete("new"));
+            tasks.remove().run();
+            assertEquals(List.of(new InvocationResult.Success<>("new")), results);
+            service.open(player, (viewer, input) -> first, "", results::add);
+            assertEquals(new InvocationResult.Interrupted<>(InterruptionReason.OPEN_FAILED), results.getLast());
+            assertTrue(tasks.isEmpty());
+        }
+    }
+
+    @Test
+    void defaultStackLimitCountsRootAndSuspendedParentsPerPlayer() {
+        try (InteractionService service = start()) {
+            Player first = viewer();
+            Player second = viewer();
+            List<Session<String>> opened = new ArrayList<>();
+            Flow<String, String> flow = (player, input) -> Session.of(opened::add);
+            service.open(first, flow, "", ignored -> fail());
+            for (int depth = 1; depth < 16; depth++) {
+                opened.getLast().submit(Transition.push(flow, "", true, ignored -> fail()));
+                tasks.remove().run();
+                assertEquals(depth + 1, opened.size());
+            }
+            Session<String> parent = opened.getLast();
+            Flow<String, String> forbidden = (player, input) -> fail("Child must not be created");
+            parent.submit(Transition.push(forbidden, "", false, result -> {
+                assertEquals(new InvocationResult.Interrupted<>(InterruptionReason.STACK_LIMIT_REACHED), result);
+                return Transition.resume();
+            }));
+            tasks.remove().run();
+            tasks.remove().run();
+            assertTrue(parent.active(2));
+            service.open(second, flow, "", ignored -> fail());
+            opened.getLast().submit(Transition.push(flow, "", true, ignored -> fail()));
+            tasks.remove().run();
+            assertSame(opened.getLast(), service.current(second));
+            assertSame(parent, service.current(first));
+            assertTrue(tasks.isEmpty());
+        }
+    }
+
+    @Test
+    void rootOnlyServiceAllowsReplacementAndPropagatesRejectedPush() {
+        assertThrows(IllegalArgumentException.class, () -> new InteractionService(plugin(), 0));
+        assertThrows(IllegalArgumentException.class, () -> new InteractionService(plugin(), -1));
+        assertEquals(0, registrations);
+        try (InteractionService service = new InteractionService(plugin(), 1)) {
+            Player player = viewer();
+            List<InvocationResult<String>> results = new ArrayList<>();
+            Session<String> replacement = Session.of(session -> {});
+            Flow<String, String> flow = (viewer, input) -> Session.of(session ->
+                    session.submit(Transition.replace(replacement)));
+            service.open(player, flow, "", results::add);
+            tasks.remove().run();
+            assertTrue(replacement.active());
+            replacement.submit(Transition.push(flow, "", false, result -> {
+                if (result instanceof InvocationResult.Interrupted<String>(InterruptionReason reason)) {
+                    return Transition.interrupt(reason);
+                }
+                return fail("Expected stack limit");
+            }));
+            tasks.remove().run();
+            tasks.remove().run();
+            assertEquals(List.of(new InvocationResult.Interrupted<>(InterruptionReason.STACK_LIMIT_REACHED)), results);
+            assertNull(service.current(player));
+        }
+    }
+
+    @Test
+    void parentCanPropagateChildInterruptionToRoot() {
+        try (InteractionService service = start()) {
+            Flow<String, Boolean> child = (player, input) -> Session.of(session ->
+                    session.submit(Transition.interrupt(InterruptionReason.TIMEOUT)));
+            Flow<String, String> root = (player, input) -> Session.of(session ->
+                    session.submit(Transition.push(child, input, true, result -> {
+                        if (result instanceof InvocationResult.Interrupted<Boolean>(InterruptionReason reason)) {
+                            return Transition.interrupt(reason);
+                        }
+                        return fail("Expected child interruption");
+                    })));
+            List<InvocationResult<String>> results = new ArrayList<>();
+            service.open(viewer(), root, "input", results::add);
+            while (!tasks.isEmpty()) tasks.remove().run();
+            assertEquals(List.of(new InvocationResult.Interrupted<>(InterruptionReason.TIMEOUT)), results);
+        }
+    }
+
+    @Test
+    void failedChildReportsInterruptionAndCleansUpOnce() {
+        try (InteractionService service = start()) {
+            List<String> closed = new ArrayList<>();
+            Flow<String, Boolean> child = (player, input) -> new Session<>() {
+                protected void open() { throw new IllegalStateException("unavailable"); }
+                public void close() { closed.add("child"); }
+            };
+            List<InvocationResult<Boolean>> results = new ArrayList<>();
+            Flow<String, Boolean> root = (player, input) -> Session.of(session ->
+                    session.submit(Transition.push(child, input, false, result -> {
+                        assertEquals(new InvocationResult.Interrupted<>(InterruptionReason.OPEN_FAILED), result);
+                        return Transition.complete(false);
+                    })));
+            service.open(viewer(), root, "input", results::add);
+            while (!tasks.isEmpty()) tasks.remove().run();
+            assertEquals(List.of("child"), closed);
+            assertEquals(List.of(new InvocationResult.Success<>(false)), results);
+        }
+    }
+}
