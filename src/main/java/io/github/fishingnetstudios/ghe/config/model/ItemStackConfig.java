@@ -5,7 +5,6 @@ import static com.google.common.base.Preconditions.checkState;
 
 import io.github.fishingnetstudios.config.meta.Describe;
 import io.github.fishingnetstudios.config.meta.Optional;
-import io.github.fishingnetstudios.config.meta.Validate;
 import io.github.fishingnetstudios.ghe.config.ValidationContext;
 import io.github.fishingnetstudios.ghe.config.internal.GheModel;
 import io.github.fishingnetstudios.ghe.config.internal.ModelChecks;
@@ -33,8 +32,13 @@ public final class ItemStackConfig implements GheModel {
     "Item material key, for example minecraft:compass.",
     "Requires Paper 1.21.4 or later."
   })
-  @Validate("not-null")
+  @Optional
   private NamespacedKey material;
+
+  @Describe(
+      "Complete Base64 Paper item snapshot. Mutually exclusive with all structured properties.")
+  @Optional
+  private @Nullable String serialized;
 
   @Describe({
     "Stack size up to the configured limit (default 1).",
@@ -79,6 +83,42 @@ public final class ItemStackConfig implements GheModel {
 
   @Override
   public void validate(ValidationContext context) {
+    if (context.supplied("serialized")) {
+      if (List.of("material", "amount", "name", "lore", "enchantments", "meta", "components")
+          .stream()
+          .anyMatch(context::supplied)) {
+        throw context.error(
+            "serialized",
+            "ghe.item.mixed",
+            Map.of(),
+            "expected either serialized or structured item fields.");
+      }
+      try {
+        byte[] bytes = ItemStackCodec.decode(serialized);
+        context.checkOnOwner(() -> {
+          try {
+            ItemStackCodec.restore(bytes);
+          } catch (RuntimeException failure) {
+            throw context.error(
+                "serialized",
+                "ghe.item.invalid",
+                Map.of(),
+                "expected a valid Paper item snapshot.",
+                failure);
+          }
+        });
+      } catch (IllegalArgumentException failure) {
+        throw context.error(
+            "serialized",
+            "ghe.item.invalid",
+            Map.of(),
+            "expected a bounded Base64 item snapshot.",
+            failure);
+      }
+      return;
+    }
+    if (material == null)
+      throw context.error("material", "ghe.item.missing", Map.of(), "expected an item material.");
     if (amount <= 0) {
       throw context.error(
           "amount",
@@ -175,6 +215,7 @@ public final class ItemStackConfig implements GheModel {
     for (TagResolver placeholder : placeholders) {
       checkNotNull(placeholder, "placeholder");
     }
+    if (serialized != null) return ItemStackCodec.restore(ItemStackCodec.decode(serialized));
     ItemType type = ModelChecks.resolve(RegistryKey.ITEM, material);
     ItemStack item = type.createItemStack();
     configure(item, null, placeholders);
