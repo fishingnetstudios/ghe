@@ -350,6 +350,11 @@ public final class InteractionService implements AutoCloseable, Listener {
 
     @EventHandler
     public void changedWorld(PlayerChangedWorldEvent event) {
+        // On a dimension change, vanilla 1.21.4 and 26.3 replace BookEditScreen with a loading
+        // screen. Screen.removed() does not call saveChanges(), so the client discards unsaved
+        // edits without sending a book edit packet. No PlayerEditBookEvent signals that closure.
+        // End the stack so BookPromptSession.close() removes the temporary book without waiting
+        // for a timeout, and any suspended parent menu cannot resume in the new world.
         end(event.getPlayer());
     }
 
@@ -368,6 +373,8 @@ public final class InteractionService implements AutoCloseable, Listener {
     public void death(PlayerDeathEvent event) {
         BookPromptSession active = bookOwner(event.getPlayer());
         if (active != null) event.getDrops().removeIf(active::issued);
+        // Ending the stack closes even a menu suspended beneath a prompt. MenuSession.close()
+        // returns retained items through normal inventory and overflow handling, outside the death drops.
         end(event.getPlayer());
     }
 
