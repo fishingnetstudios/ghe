@@ -6,29 +6,29 @@ The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin
 
 ## Open a menu or a nested prompt
 
-The [Warps host](../examples/warps/src/main/java/example/warps/WarpsPlugin.java) binds [pets.yml](../examples/warps/src/main/resources/pets.yml) before publishing a reload. Use `/warpspet` with `warps.pet` (op by default). Either bone requests a name and spawns a tamed wolf. Place a supported sword over the glass and right-click it to rename it. Take it with left-click or close the menu for recovery. Empty input cancels.
+See the [Warps walkthrough](#walk-through-a-warps-menu) and [layouts](../examples/warps/src/main/resources/menus/warps.yml).
 
 Create one `InteractionService` per enabled host on the main thread. Call `invalidate()` after a successful replacement, keep existing sessions on a rejected reload and call `close()` on disable. Each player has an independent stack. A flow creates a fresh session on every invocation. A child returns one typed result. The parent can resume, replace its session, push another step or finish. Ending a stack discards continuations. No session survives disconnect or restart.
 
 ```java
-Menu<String> pets = Menu.<String>builder(Component.text("Pets"), "..D...D..")
-        .button('D', new ItemStack(Material.BONE), "pets:dog")
-        .action("pets:dog", click -> Menu.Decision.go(Transition.push(names, "", true,
+Menu<String> editor = Menu.<String>builder(Component.text("Warps"), "..D...D..")
+        .button('D', new ItemStack(Material.NAME_TAG), "warps:name")
+        .action("warps:name", click -> Menu.Decision.go(Transition.push(names, "", true,
                 result -> switch (result) {
                     case InvocationResult.Success<String>(String name) -> Transition.complete(name);
                     case InvocationResult.Cancelled<String> ignored -> Transition.resume();
                     case InvocationResult.Interrupted<String>(InterruptionReason reason) -> Transition.interrupt(reason);
                 }))).build();
-interactions.open(player, pets.flow(), player.getUniqueId(), result -> handle(player, result));
+interactions.open(player, editor.flow(), player.getUniqueId(), result -> handle(player, result));
 ```
 
 For a Config 2 host, replace the builder and button with `selection.<String>builder()` from `MenuConfig`. Bind host behaviors in Java. The menu and each symbol can have independent typed metadata using the same scalar and array fields as item persistent data. Use `click.metadata().get(key, String.class)` for an optional string. Only the host decides what a setting means. Bind actions and regions before calling `build()`. Slots run first, then matching actions, then the menu handler. Only `pass()` continues dispatch. `stay()` vetoes movement and navigation. `transfer()` still enforces the slot rules. Built-ins are `ghe:close`, `ghe:interrupt`, `ghe:previous-page` and `ghe:next-page`. Recheck permissions at the point of use.
 
 ### Collect text
 
-Bind `naming.render().bind(interactions, "/warpspet reply")` for a `Flow<String, String>`. The input is initial text. Register the route with a word argument for the eight-character Base64URL token and a greedy text argument. Forward them to `interactions.reply(player, token, text)`.
+Bind `naming.render().bind(interactions, "/warps reply")` for a `Flow<String, String>`. The input is initial text. Register the route with a word argument for the eight-character Base64URL token and a greedy text argument. Forward them to `interactions.reply(player, token, text)`.
 
-Binding selects the first supported entry in `mediums`. Ghe skips command input when the route, two spaces, token and full `max-length` exceed the [256-unit client limit](v0.1/interaction.md#71-suggested-command). The Warps route leaves 231 UTF-16 units for text. Binding fails if no choice fits. A failed submission never opens a fallback automatically.
+Binding selects the first supported entry in `mediums`. Ghe skips command input when the route, two spaces, token and full `max-length` exceed the [256-unit client limit](v0.1/interaction.md#71-suggested-command). The Warps route leaves 234 UTF-16 units for text. Binding fails if no choice fits. A failed submission never opens a fallback automatically.
 
 ```yaml
 mediums: [sign, command]
@@ -210,7 +210,7 @@ If Gradle cannot discover the installations, append `"-Porg.gradle.java.installa
 
 ### Try Warps in game
 
-Use `/warps` to list configured destinations, `/warps spawn` to travel and `/warps reload` to reload settings and translations. Set the destination world and coordinates in the generated `plugins/Warps/warps.yml` for your test world. Operators can use `/warps icon spawn` to render the configured item and give it a host-owned persistent warp key. The console reports load errors with their YAML paths. A failed edit leaves the previous settings active.
+Use `/warps` to list configured destinations, `/warps spawn` to travel and `/warps reload` to reload settings and translations. Set the destination world and coordinates in the generated `plugins/Warps/warps.yml` for your test world. Icons are display-only. The console reports load errors with their YAML paths. A failed edit leaves the previous settings active.
 
 ## Connect the host lifecycle
 
@@ -225,14 +225,14 @@ See [Paper 1.21.4 lifecycle events](https://jd.papermc.io/paper/1.21.4/io/paperm
 
 ## Load and publish a snapshot
 
-Warps uses a private `ConfigSnapshot` record to publish its validated warp settings and translations together. Choose the files, Config factory and scheduling context in your plugin. Ghe provides synchronous operations and asynchronous helpers for configuration and translations. Keep blocking file reads off the tick thread. For startup and reload, use the asynchronous path when checks need to run on different owners.
+Warps uses a `Snapshot` record to publish its validated warp settings and translations together. Choose the files, Config factory and scheduling context in your plugin. Ghe provides synchronous operations and asynchronous helpers for configuration and translations. Keep blocking file reads off the tick thread. For startup and reload, use the asynchronous path when checks need to run on different owners.
 
 1. Assign the request a new ID. Load settings, catalogs and any menu definitions as one candidate. Keep the current snapshot available during reload.
 2. Attach a completion handler immediately. Ghe checks detached data on a worker and dispatches required Paper checks to their owners before reporting success. Never block the tick thread with `join()` or `get()`.
 3. Return to the host's owner. Discard the result if the host stopped or a newer request started. On success, swap the whole snapshot in one operation. Check changing conditions such as destination world availability when the player acts.
 4. On failure, log the diagnostic once with its file, path and cause. Use `Diagnostics.format(failure, operatorLocale)` for Ghe's bundled diagnostic translations. Unsupported locales use English. Keep dependent features inactive on first failure and retain the working snapshot on reload.
 
-For example, an unknown enchantment in the initial Warps configuration fails validation before players can travel or collect warp icons. Fix the key and retry. If reload A starts, reload B starts and fails, then A succeeds, keep the snapshot from before A. A is stale even though B failed.
+For example, an unknown enchantment in the initial Warps configuration fails validation before players can travel. Fix the key and retry. If reload A starts, reload B starts and fails, then A succeeds, keep the snapshot from before A. A is stale even though B failed.
 
 ## Choose configuration property names
 
@@ -381,30 +381,25 @@ Ghe maintains its diagnostic translations in `DiagnosticMessages.java`. To contr
 
 ## Walk through a Warps menu
 
-Menus ship in 0.1. Implementation is temporarily deferred for a separate design. This walkthrough illustrates the intended integration.
+Open `/warps` to search destinations. Select a warp to preview its sound and optional particles. Back preserves the page and filter. Teleport uses the same cooldown as `/warps <name>`.
 
-Put destinations in `warps.yml` and the menu in `menus/warps.yml`. Copy defaults only when the file is missing. In the proposed menu format, the middle symbol selects the compass and `spawn` names the host callback.
+1. With `warps.create`, choose Create and enter a name. Sign, writable book, ordinary chat and suggested command are bound independently. Disabled options explain what is missing.
+2. Choose a material or place an item in the hopper slot and click Use item. Shift-click works too. Ghe returns the deposit when you leave. The copy is for display only.
+3. Combine a sound category with search. Right-click a sound or particle to preview it privately. Left-click selects it. Skip uses defaults from `settings.yml`.
+4. Review the draft. It starts at your location when creation began. Set destination here captures a fresh position. Confirm Save and wait for success. Warp Details checks `warps.edit` and `warps.delete` independently.
+5. Use `/warps reload` with `warps.reload`. A failed reload keeps the active snapshot. Success closes existing sessions. Old pet configuration is ignored.
 
-```yaml
-title: "<gold>Warps</gold>"
-layout:
-  - "........."
-  - "....S...."
-  - "........."
-components:
-  S:
-    item:
-      material: minecraft:compass
-      name: "<green>Spawn</green>"
-      lore:
-        - "<gray>Cooldown: <cooldown></gray>"
-    action: spawn
-```
+### Save and restore
 
-- **Render for the viewer.** Provide `cooldown` as a plain-text MiniMessage placeholder with `Placeholder.unparsed`. Use `Placeholder.component` for styled values. Build fresh items for each session. Use stable host-owned persistent keys for item identity.
-- **Handle the click.** Bind `spawn` to Java logic that checks permission and cooldown. Resolve the configured world when needed. Report an unavailable destination to the player. Defer changes to the open inventory until the next tick on the player's scheduler and check the session again.
-- **Handle the result.** Call `teleportAsync` on the player's owner. Avoid blocking the tick thread. Before sending feedback, regain player ownership and confirm the host, player and request are still current. Handle unsuccessful and exceptional results, retirement and rejected scheduling.
-- **Test a bad edit.** Change `spawn` to `spwan` and reload. Expect an error at `menus/warps.yml → components.S.action` and a working previous menu. Restore the binding, reload and reopen the menu.
+The host processes saves in submission order. The last successful save replaces the entire edited warp, even when another manager changed a different field. Other entries retain their values. SnakeYAML rewrites `warps.yml`, so comments and formatting can change. Reload manual file changes before saving in game.
+
+Call `ItemStackCodec.capture(stack)` on the server owner for detached YAML values accepted by `ItemStackConfig`. Structured icons can contain material, amount, name, lore, enchantments and portable component assignments. Nested stacks and version-dependent data need Paper migration. For those items, or when reconstruction loses data, the sole field is `serialized`, a Base64 Paper snapshot. Mixed representations and invalid data fail validation. Test upgrades on a copy before migrating a server.
+
+### Find the code
+
+- [WarpMenus](../examples/warps/src/main/java/example/warps/interaction/menu/WarpMenus.java) binds both list layouts. [Pickers](../examples/warps/src/main/java/example/warps/interaction/picker/Pickers.java) shows eager material and particle regions, lazy sound pages and editable slot recovery.
+- [WarpEditor](../examples/warps/src/main/java/example/warps/interaction/editor/WarpEditor.java) chains typed child results. [WarpData](../examples/warps/src/main/java/example/warps/storage/WarpData.java) stages, validates and replaces saved data.
+- Edit `menus/warps.yml` for list layouts and prompts, `menus/labels.yml` for labels and `messages.yml` for travel templates. Partial Vietnamese catalogs inherit defaults.
 
 ## Check the packaged plugin
 

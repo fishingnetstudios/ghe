@@ -7,11 +7,11 @@
     ]
   },
   "factory": {
-    "class": "example.warps.WarpsConfig",
+    "class": "example.warps.config.WarpsConfig",
     "method": "createFactory"
   },
   "discovery": {
-    "roots": ["example.warps.Settings", "example.warps.Messages"]
+    "roots": ["example.warps.config.Settings", "example.warps.config.Messages", "example.warps.config.Defaults", "example.warps.config.Screens"]
   },
   "output": { "file": "configdoc.json", "pretty": false }
 }

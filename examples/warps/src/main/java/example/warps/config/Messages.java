@@ -1,9 +1,9 @@
-package example.warps;
+package example.warps.config;
 
 import io.github.fishingnetstudios.config.meta.Describe;
 import io.github.fishingnetstudios.ghe.text.TextTemplate;
 
-final class Messages {
+public final class Messages {
   @Describe({
     "MiniMessage sent after a successful teleport. <warp> inserts the selected warp name.",
     "For example, '<green>Arrived at <warp>.</green>'"
@@ -28,19 +28,19 @@ final class Messages {
   })
   private TextTemplate failed;
 
-  TextTemplate arrived() {
+  public TextTemplate arrived() {
     return arrived;
   }
 
-  TextTemplate cooldown() {
+  public TextTemplate cooldown() {
     return cooldown;
   }
 
-  TextTemplate unavailable() {
+  public TextTemplate unavailable() {
     return unavailable;
   }
 
-  TextTemplate failed() {
+  public TextTemplate failed() {
     return failed;
   }
 }

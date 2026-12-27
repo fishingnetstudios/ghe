@@ -1,4 +1,4 @@
-package example.warps;
+package example.warps.config;
 
 import io.github.fishingnetstudios.config.meta.Describe;
 import io.github.fishingnetstudios.config.meta.Optional;
@@ -7,18 +7,18 @@ import io.github.fishingnetstudios.ghe.config.model.LocationConfig;
 import io.github.fishingnetstudios.ghe.config.model.SoundConfig;
 import java.util.Map;
 
-final class Settings {
+public final class Settings {
   @Describe({
     "Named warp destinations. Each map key is the exact name used in the travel command.",
     "For example, /warps spawn uses the spawn entry."
   })
   private Map<String, Warp> warps;
 
-  Map<String, Warp> warps() {
+  public Map<String, Warp> warps() {
     return Map.copyOf(warps);
   }
 
-  static final class Warp {
+  public static final class Warp {
     @Describe({
       "World and coordinates where the player arrives.",
       "For example, destination: {world: 'minecraft:overworld', x: 0.5, y: 100, z: 0.5}"
@@ -26,7 +26,7 @@ final class Settings {
     private LocationConfig destination;
 
     @Describe({
-      "Item given by /warps icon <name>. Use <warp> in the MiniMessage name or lore.",
+      "Display-only icon. Use <warp> in the MiniMessage name or lore.",
       "For example, icon: {material: 'minecraft:compass', name: '<green><warp></green>'}"
     })
     private ItemStackConfig icon;
@@ -44,19 +44,27 @@ final class Settings {
     @Optional
     private int cooldownSeconds = 10;
 
-    LocationConfig destination() {
+    @Optional
+    @Describe("Optional arrival particle key without extra data, e.g. minecraft:portal.")
+    private org.bukkit.NamespacedKey particle;
+
+    public org.bukkit.NamespacedKey particle() {
+      return particle;
+    }
+
+    public LocationConfig destination() {
       return destination;
     }
 
-    ItemStackConfig icon() {
+    public ItemStackConfig icon() {
       return icon;
     }
 
-    SoundConfig arrival() {
+    public SoundConfig arrival() {
       return arrival;
     }
 
-    int cooldownSeconds() {
+    public int cooldownSeconds() {
       return cooldownSeconds;
     }
   }

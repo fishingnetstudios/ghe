@@ -614,6 +614,19 @@ final class FoundationTest {
     return Files.writeString(directory.resolve(name), value);
   }
 
+  @Test
+  void rejectsMixedAndMalformedItemSnapshots() throws IOException {
+    ConfigLoader loader = loader();
+    assertPath(
+        loader,
+        ItemStackConfig.class,
+        "{material: minecraft:stone, serialized: 'AA=='}",
+        "serialized");
+    assertPath(loader, ItemStackConfig.class, "{serialized: 'AA==', amount: 1}", "serialized");
+    assertPath(loader, ItemStackConfig.class, "{serialized: '??'}", "serialized");
+    assertPath(loader, ItemStackConfig.class, "{}", "material");
+  }
+
   private void assertPath(ConfigLoader loader, Class<?> type, String yaml, String expected)
       throws IOException {
     Path path = file("invalid.yml", yaml);

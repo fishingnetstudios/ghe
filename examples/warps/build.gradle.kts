@@ -47,6 +47,10 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
+    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
     implementation("io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT")
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
     providers.gradleProperty("configVersion").orNull?.let { selected ->
@@ -80,6 +84,7 @@ jacoco {
 }
 
 tasks.test {
+    useJUnitPlatform()
     finalizedBy(tasks.jacocoTestReport)
 }
 

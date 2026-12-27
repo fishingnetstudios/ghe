@@ -1,0 +1,36 @@
+browser:
+  title: "<gold><title>"
+  layout: ["WWWWWWWWW", "WWWWWWWWW", "WWWWWWWWW", "P.S...C.N", "....X...."]
+  components:
+    W: {region: 'warps:list', action: 'warps:details'}
+    P: {action: 'ghe:previous-page', item: {material: 'minecraft:arrow', name: '<previous>'}}
+    N: {action: 'ghe:next-page', item: {material: 'minecraft:arrow', name: '<next>'}}
+    S: {action: 'warps:search', item: {material: 'minecraft:spyglass', name: '<search>'}}
+    C: {action: 'warps:clear', item: {material: 'minecraft:milk_bucket', name: '<clear>'}}
+    X: {action: 'ghe:close', item: {material: 'minecraft:barrier', name: '<red><close>'}}
+
+manager:
+  title: "<gold><title>"
+  layout: ["WWWWWWWWW", "WWWWWWWWW", "WWWWWWWWW", "P.S.A.C.N", "....X...."]
+  components:
+    W: {region: 'warps:list', action: 'warps:details'}
+    P: {action: 'ghe:previous-page', item: {material: 'minecraft:arrow', name: '<previous>'}}
+    N: {action: 'ghe:next-page', item: {material: 'minecraft:arrow', name: '<next>'}}
+    S: {action: 'warps:search', item: {material: 'minecraft:spyglass', name: '<search>'}}
+    C: {action: 'warps:clear', item: {material: 'minecraft:milk_bucket', name: '<clear>'}}
+    X: {action: 'ghe:close', item: {material: 'minecraft:barrier', name: '<red><close>'}}
+    A: {action: 'warps:create', item: {material: 'minecraft:emerald', name: '<green><create>'}}
+
+input:
+  mediums: [sign, book, chat, command]
+  max-length: 96
+  timeout-ticks: 1200
+  sign:
+    lines: ["", "^ Enter text"]
+  book:
+    title: "<gold>Warp input"
+  chat:
+    ordinary: true
+    messages:
+      - "<yellow>Enter your answer using the selected method."
+      - "<green><reply>Command input</reply> · For book input, open the temporary book in your hotbar."

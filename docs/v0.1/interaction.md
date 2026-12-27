@@ -227,13 +227,13 @@ Each service processes up to **32 lifecycle operations per player per tick**. A 
 
 ## 4. Choosing a medium
 
-The [Warps example](../../examples/warps/src/main/java/example/warps/WarpsPlugin.java) uses one naming prompt for two jobs. Selecting a bone asks for a name and spawns a dog. Right-clicking a deposited sword asks for a name and returns the player to the same menu with the renamed sword still in its slot. The [Warps settings](../../examples/warps/src/main/resources/pets.yml) use Config's kebab-case naming policy.
+The [Warps selector](../../examples/warps/src/main/java/example/warps/interaction/prompt/InputSelector.java) binds each medium separately for naming, searching and entering cooldowns. See [the prompt configuration](../../examples/warps/src/main/resources/menus/warps.yml).
 
-Here `naming` is a validated `TextPromptConfig`. Binding creates a reusable flow. The route `/warpspet reply` handles [command replies](#7-chat-and-command-replies). The host can start `names` as a root or push it as a child. In both cases the input string supplies the initial text.
+Here `naming` is a validated `TextPromptConfig`. Binding creates a reusable flow. The route `/warps reply` handles [command replies](#7-chat-and-command-replies). The host can start `names` as a root or push it as a child. In both cases the input string supplies the initial text.
 
 ```java
 TextPromptSelector prompts = naming.render();
-Flow<String, String> names = prompts.bind(interactions, "/warpspet reply");
+Flow<String, String> names = prompts.bind(interactions, "/warps reply");
 ```
 
 The `interaction.text` package contains the shared `TextPrompt` interface and four reusable definitions. Each definition reports one `interaction.Medium` through `medium()`. A selector keeps those definitions in preference order. Java hosts can build the same flow without YAML.
@@ -242,7 +242,7 @@ The `interaction.text` package contains the shared `TextPrompt` interface and fo
 SignPrompt sign = new SignPrompt(List.of(Component.empty(), Component.text("^ Name")), 0, 32, 200);
 CommandPrompt command = new CommandPrompt(List.of(Component.text("Enter a name")), 32, 200);
 TextPromptSelector choices = new TextPromptSelector(List.of(sign, command));
-Flow<String, String> names = choices.bind(interactions, "/warpspet reply");
+Flow<String, String> names = choices.bind(interactions, "/warps reply");
 ```
 
 The final two constructor arguments set the maximum length in UTF-16 units and the timeout in ticks. Each invocation gets its own session. To use a single prompt, pass a one-element list. For example, `new TextPromptSelector(List.of(new ChatPrompt(messages, 32, 200)))` captures ordinary chat. Use `new BookPrompt(title, messages, 256, 1200)` for a writable book.
@@ -280,7 +280,7 @@ sign:
 
 When virtual signs are available, Ghe sends the front of a temporary sign to the viewer. A nonempty flow input prefills the first line at open time. Ghe matches the viewer, world, position and side, then restores the client block when possible.
 
-On Paper 1.21.4, a host can reserve a placed, unwaxed sign in the same world within four blocks and pass a `Function<Player, Sign>` as the third argument to `bind`. That sign supplies its own front text. Without a provider, binding skips `sign` on servers lacking virtual signs. Warps therefore uses command replies on 1.21.4.
+On Paper 1.21.4, a host can reserve a placed, unwaxed sign in the same world within four blocks and pass a `Function<Player, Sign>` as the third argument to `bind`. That sign supplies its own front text. Without a provider, binding skips `sign` on servers lacking virtual signs. Warps disables Sign on 1.21.4 and offers the other methods.
 
 > [!CAUTION]
 > Pressing Escape in the sign editor can submit the current text. Ask for separate confirmation before using sign input for an irreversible operation.
@@ -315,11 +315,11 @@ chat:
 
 The host registers a command accepting a token followed by a greedy text argument. Bind the same route, including the leading slash, and forward the sender and arguments to `interactions.reply(player, token, text)`. It returns false for an unmatched reply.
 
-Clicking **Click here** fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Every opening gets a fresh eight-character Base64URL token, for example `/warpspet reply k7Nx2pQa Buddy`. Treat the token as an opaque word. Ghe checks it against the player's current opening so an old suggestion cannot answer a later prompt. A command may appear in server logs.
+Clicking **Click here** fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Every opening gets a fresh eight-character Base64URL token, for example `/warps reply k7Nx2pQa Buddy`. Treat the token as an opaque word. Ghe checks it against the player's current opening so an old suggestion cannot answer a later prompt. A command may appear in server logs.
 
 The vanilla 1.21.4 and 26.3 chat boxes allow 256 UTF-16 units including the leading slash. At bind time Ghe reserves the route, two spaces and eight token characters. The reply capacity is `256 - route.length() - 2 - 8`. The initial text occupies part of the editable reply.
 
-For `/warpspet reply`, a maximum length of 231 fits exactly. At 232, `mediums: [command, book]` selects the book even if the initial text is empty. With only `command`, binding fails and reports the available capacity. Shorten the route, reduce the maximum length or provide another medium.
+For `/warps reply`, a maximum length of 234 fits exactly. At 235, `mediums: [command, book]` selects the book even if the initial text is empty. With only `command`, binding fails and reports the available capacity. Shorten the route, reduce the maximum length or provide another medium.
 
 Each entry in `chat.messages` is a MiniMessage template. If any entry uses `<reply>`, only marked spans receive the suggestion. Otherwise Ghe makes each message clickable and preserves existing click events. In Java, mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`.
 
@@ -397,7 +397,7 @@ components:
 
 Use one to six rows of nine symbols. A dot leaves a position empty. Symbols are case-sensitive and local to the menu. Both `D` positions share one component definition and invoke `pets:dog`. Their physical slot numbers are 2 and 6. Different symbols can also share an action while supplying different items or metadata.
 
-A host can bind the example through `MenuConfig`. Here `names` is the bound text flow, and `this::renameSword` is the host's `Menu.Click<String>` handler returning a `Menu.Decision<String>`. See [Warps](../../examples/warps/src/main/java/example/warps/WarpsPlugin.java) for the full implementation with an inline handler.
+A host can bind the example through `MenuConfig`. Here `names` is the bound text flow, and `this::renameSword` is the host's `Menu.Click<String>` handler returning a `Menu.Decision<String>`. See the [Warps icon picker](../../examples/warps/src/main/java/example/warps/interaction/picker/Pickers.java) for another use of editable slots.
 
 ```java
 Menu<String> pets = selection.<String>builder()

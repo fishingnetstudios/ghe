@@ -2,11 +2,17 @@ package io.github.fishingnetstudios.ghe.config.model;
 
 import static com.google.common.base.Preconditions.*;
 
+import io.github.fishingnetstudios.ghe.text.TextTemplate;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 /**
  * Captures detached YAML values for {@link ItemStackConfig}. Works on the server owner.
@@ -34,17 +40,56 @@ public final class ItemStackCodec {
     if (item.getAmount() <= item.getMaxStackSize()) {
       try {
         // Treat the server's command syntax only as a candidate. Never persist it unchecked.
-        Map<NamespacedKey, String> components = parse(item.getItemMeta().getAsComponentString());
+        Map<String, Object> fields = new LinkedHashMap<>();
+        ItemMeta meta = item.getItemMeta();
+        Map<NamespacedKey, String> components =
+            new LinkedHashMap<>(parse(meta.getAsComponentString()));
         ItemStack rebuilt = new ItemStack(item.getType());
+        ItemMeta target = rebuilt.getItemMeta();
+        // Old command syntax can round-trip on its source server but change meaning on
+        // upgrade. In particular 1.21.4 stores JSON-in-SNBT for component text.
+        Component name = meta.displayName();
+        if (name != null) {
+          String text = template(name);
+          fields.put("name", text);
+          target.displayName(new TextTemplate(text).render());
+          components.remove(NamespacedKey.minecraft("custom_name"));
+        }
+        List<Component> lore = meta.lore();
+        if (lore != null && !lore.isEmpty()) {
+          List<String> lines = lore.stream().map(ItemStackCodec::template).toList();
+          fields.put("lore", lines);
+          target.lore(lines.stream().map(line -> new TextTemplate(line).render()).toList());
+          components.remove(NamespacedKey.minecraft("lore"));
+        }
+        if (meta.hasEnchants()) {
+          Map<String, Integer> levels = new LinkedHashMap<>();
+          meta.getEnchants()
+              .forEach((enchantment, level) -> {
+                checkArgument(
+                    level >= enchantment.getStartLevel()
+                        && level <= enchantment.getMaxLevel()
+                        && enchantment.canEnchantItem(rebuilt),
+                    "Nonstandard enchantment");
+                levels.put(enchantment.getKey().asString(), level);
+                target.addEnchant(enchantment, level, false);
+              });
+          fields.put("enchantments", Map.copyOf(levels));
+          components.remove(NamespacedKey.minecraft("enchantments"));
+        }
+        checkState(rebuilt.setItemMeta(target), "Cannot apply captured metadata");
+        // Nested stacks and version-dependent payloads need Paper's DataVersion migration.
+        checkArgument(
+            components.keySet().stream().allMatch(ItemStackCodec::portable),
+            "Version-dependent component");
         ItemComponents.apply(rebuilt, item.getType().getKey(), components, null);
         rebuilt.setAmount(item.getAmount());
         if (item.equals(rebuilt)) {
-          Map<String, Object> fields = new LinkedHashMap<>();
           fields.put("material", key);
           if (item.getAmount() != 1) fields.put("amount", item.getAmount());
           if (!components.isEmpty()) {
             Map<String, String> values = new LinkedHashMap<>();
-            components.forEach((name, value) -> values.put(name.asString(), value));
+            components.forEach((component, value) -> values.put(component.asString(), value));
             fields.put("components", Map.copyOf(values));
           }
           return Map.copyOf(fields);
@@ -57,6 +102,33 @@ public final class ItemStackCodec {
     checkArgument(bytes.length <= LIMIT, "Item snapshot exceeds one MiB");
     checkState(item.equals(restore(bytes)), "Paper could not round-trip %s", key);
     return Map.of("serialized", Base64.getEncoder().encodeToString(bytes));
+  }
+
+  static String template(Component value) {
+    if (value instanceof TextComponent text
+        && value.children().isEmpty()
+        && value.style().isEmpty()) {
+      return text.content().replace("\\", "\\\\").replace("<", "\\<");
+    }
+    String source = MiniMessage.miniMessage().serialize(value);
+    checkArgument(
+        !MiniMessage.miniMessage().stripTags(source).contains("<"), "Literal tag in styled text");
+    return source;
+  }
+
+  private static boolean portable(NamespacedKey key) {
+    return switch (key.asString()) {
+      case "minecraft:damage",
+          "minecraft:max_damage",
+          "minecraft:max_stack_size",
+          "minecraft:enchantment_glint_override",
+          "minecraft:rarity",
+          "minecraft:repair_cost",
+          "minecraft:custom_data",
+          "minecraft:item_model" ->
+          true;
+      default -> false;
+    };
   }
 
   static Map<NamespacedKey, String> parse(String patch) {

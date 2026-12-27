@@ -3,11 +3,13 @@ version: '${version}'
 main: example.warps.WarpsPlugin
 api-version: '1.21.4'
 permissions:
-  warps.pet:
-    default: op
   warps.use:
     default: true
-  warps.reload:
+  warps.create:
     default: op
-  warps.icon:
+  warps.edit:
+    default: op
+  warps.delete:
+    default: op
+  warps.reload:
     default: op
