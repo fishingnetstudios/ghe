@@ -107,7 +107,9 @@ The installable plugin is `examples/warps/build/libs/warps-0.1.0-SNAPSHOT-all.ja
 
 ### Publish a release
 
-Commit a non-snapshot version in [VERSION](VERSION), then push the matching tag, for example `v0.1.0` for `0.1.0`. CI tests both builds, publishes Ghe to GitHub Packages and attaches the checked `warps-0.1.0-all.jar` to the GitHub Release. Qualified tags such as `v0.1.0-rc.1` create prereleases. If only the release job fails, rerun the failed job to reuse the existing package and plugin build.
+Push a tag matching `v` followed by the value in [VERSION](VERSION). For example, `v0.1.0-SNAPSHOT` publishes Ghe `0.1.0-SNAPSHOT` to GitHub Packages and attaches `warps-0.1.0-SNAPSHOT-all.jar` to a GitHub prerelease. Release candidates such as `v0.1.0-rc.1` also create prereleases. Use an unqualified tag such as `v0.1.0` for a stable release.
+
+CI tests both builds before publishing. If only the release job fails, rerun the failed job to reuse the existing package and plugin build.
 
 For a quick in-game test, pick one server. Each task builds and loads the shaded Warps JAR automatically.
 

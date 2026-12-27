@@ -37,8 +37,8 @@ jobs:
         run: |
           version=$(cat VERSION)
           if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$ ]] ||
-             [[ "$GITHUB_REF_NAME" != "v$version" || "$version" == *-SNAPSHOT ]]; then
-            echo "Expected vX.Y.Z with an optional qualifier matching VERSION ($version). Snapshots cannot be released."
+             [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected vX.Y.Z with an optional qualifier matching VERSION ($version)."
             exit 1
           fi
 
