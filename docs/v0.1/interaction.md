@@ -229,6 +229,8 @@ Each service processes up to **32 lifecycle operations per player per tick**. A 
 
 The [Warps selector](../../examples/warps/src/main/java/example/warps/interaction/prompt/InputSelector.java) binds each medium separately for naming, searching and entering cooldowns. See [the prompt configuration](../../examples/warps/src/main/resources/menus/warps.yml).
 
+Give each input method its own list of MiniMessage instructions under `sign.messages`, `book.messages`, `chat.messages` or `command.messages`. The selected method sends its instructions in chat. `sign.lines` controls the sign itself. See the [migration guidance](../usage.md#open-a-menu-or-a-nested-prompt) for older shared instructions.
+
 Here `naming` is a validated `TextPromptConfig`. Binding creates a reusable flow. The route `/warps reply` handles [command replies](#7-chat-and-command-replies). The host can start `names` as a root or push it as a child. In both cases the input string supplies the initial text.
 
 ```java
@@ -294,9 +296,8 @@ mediums: [book]
 max-length: 2048
 book:
   title: "Pet biography"
-chat:
   messages:
-    - "Select the book in your hotbar, open it and save your changes."
+    - "Open the book in your hotbar, edit the text and click Done. No signing needed."
 ```
 
 Ghe requires a free hotbar slot. It issues a tagged writable book named with `book.title` and puts any initial text on the first page. The player opens it manually. A full hotbar interrupts the step. Ghe checks the issued book on edit, cancels the normal edit, then checks the held item again before accepting the answer. Pages become plain text joined with newlines. Cleanup removes the matching temporary book and leaves replacement items alone. A silent exit can remain pending until timeout.
@@ -307,7 +308,7 @@ Ghe requires a free hotbar slot. It issues a tagged writable book named with `bo
 
 ```yaml
 mediums: [command]
-chat:
+command:
   messages:
     - "<yellow>Choose a name."
     - "<green><reply>Click here</reply> to enter it."
@@ -321,7 +322,7 @@ The vanilla 1.21.4 and 26.3 chat boxes allow 256 UTF-16 units including the lead
 
 For `/warps reply`, a maximum length of 234 fits exactly. At 235, `mediums: [command, book]` selects the book even if the initial text is empty. With only `command`, binding fails and reports the available capacity. Shorten the route, reduce the maximum length or provide another medium.
 
-Each entry in `chat.messages` is a MiniMessage template. If any entry uses `<reply>`, only marked spans receive the suggestion. Otherwise Ghe makes each message clickable and preserves existing click events. In Java, mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`.
+Each entry in `command.messages` is a MiniMessage template. If any entry uses `<reply>`, only marked spans receive the suggestion. Otherwise Ghe makes each message clickable and preserves existing click events. In Java, mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`.
 
 ### 7.2 Ordinary chat
 

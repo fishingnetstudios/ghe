@@ -36,6 +36,54 @@ class TextPromptTest {
   }
 
   @Test
+  void instructionsBelongToTheSelectedMedium() throws IOException {
+    for (boolean kebab : List.of(false, true)) {
+      List<TextPrompt> prompts =
+          load(
+                  """
+                  mediums: [sign, book, chat, command]
+                  sign: {messages: ['Sign']}
+                  book: {messages: ['Book']}
+                  chat: {ordinary: true, messages: ['Chat']}
+                  command: {messages: ['<reply>Click here</reply>']}
+                  """,
+                  kebab)
+              .prompts();
+      assertEquals(
+          List.of(Component.text("Sign")),
+          assertInstanceOf(SignPrompt.class, prompts.get(0)).messages());
+      assertEquals(
+          List.of(Component.text("Book")),
+          assertInstanceOf(BookPrompt.class, prompts.get(1)).messages());
+      assertEquals(
+          List.of(Component.text("Chat")),
+          assertInstanceOf(ChatPrompt.class, prompts.get(2)).messages());
+      ClickEvent click = ClickEvent.suggestCommand("/warps reply token ");
+      assertEquals(
+          List.of(Component.text("Click here").clickEvent(click)),
+          assertInstanceOf(CommandPrompt.class, prompts.get(3)).instructions(click));
+      List<TextPrompt> legacy =
+          load("mediums: [sign, book, command]\nchat: {messages: ['Old']}", kebab).prompts();
+      assertTrue(assertInstanceOf(SignPrompt.class, legacy.get(0)).messages().isEmpty());
+      assertEquals(
+          List.of(Component.text("Old")),
+          assertInstanceOf(BookPrompt.class, legacy.get(1)).messages());
+      assertEquals(
+          List.of(Component.text("Old")),
+          assertInstanceOf(CommandPrompt.class, legacy.get(2)).messages());
+      assertTrue(
+          assertInstanceOf(
+                  BookPrompt.class,
+                  load("mediums: [book]\nbook: {messages: []}", kebab).prompts().getFirst())
+              .messages()
+              .isEmpty());
+      ConfigException invalid =
+          assertThrows(ConfigException.class, () -> load("sign: {messages: {bad: value}}", kebab));
+      assertTrue(invalid.getMessage().contains("sign.messages"));
+    }
+  }
+
+  @Test
   void mediumEnumsRoundTripInOrderAndRejectUnknownEntries() throws IOException {
     for (boolean kebab : List.of(false, true)) {
       ConfigFactory factory =
@@ -47,7 +95,9 @@ class TextPromptTest {
               directory.resolve("prompt.yml"),
               "mediums: [BoOk, sign, chat, command]\n"
                   + "chat: {ordinary: true}\n"
-                  + "book: {title: 'Pet story'}");
+                  + "book: {title: 'Pet story', messages: [Book]}\n"
+                  + "sign: {messages: [Sign]}\n"
+                  + "command: {messages: [Command]}");
       TextPromptConfig settings = new ConfigLoader(factory).load(file, TextPromptConfig.class);
       Dictionary normalized = new SchemalessDictionary();
       factory.getNormalizer().normalizeToDictionary(settings, normalized);
@@ -60,6 +110,7 @@ class TextPromptTest {
       assertEquals(
           Component.text("Pet story"),
           assertInstanceOf(BookPrompt.class, restored.render().prompts().getFirst()).bookTitle());
+      assertEquals(settings.render().prompts(), restored.render().prompts());
       assertEquals(List.of(Medium.COMMAND), load("{}", kebab).mediums());
       assertThrows(ConfigException.class, () -> load("mediums: []", kebab));
       ConfigException menu =

@@ -27,10 +27,16 @@ input:
   timeout-ticks: 1200
   sign:
     lines: ["", "^ Enter text"]
+    messages:
+      - "<gray>• <yellow>Sign</yellow> <white>Type your answer on the first line of the sign.</white>"
   book:
     title: "<gold>Warp input"
+    messages:
+      - "<gray>• <yellow>Writable book</yellow> <white>Open the temporary book in your hotbar, type your answer, and click <bold>Done</bold>. No signing needed.</white>"
   chat:
     ordinary: true
     messages:
-      - "<yellow>Enter your answer using the selected method."
-      - "<green><reply>Command input</reply> · For book input, open the temporary book in your hotbar."
+      - "<gray>• <yellow>Chat</yellow> <white>Send your answer in chat as usual. Warps will keep it out of public chat.</white>"
+  command:
+    messages:
+      - "<gray>• <yellow>Suggested command</yellow> <green><underlined><reply>[Click here]</reply></underlined></green>"

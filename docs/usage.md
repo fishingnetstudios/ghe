@@ -37,15 +37,20 @@ mediums: [sign, command]
 sign:
   lines: ["", "", "^ Enter two lines"]
   capture-input-until-index: 1
-chat:
+  messages: ["Type your answer on the first two lines."]
+command:
   messages:
     - "Choose a name."
     - "<green><reply>Click here</reply> to enter it."
 ```
 
-For Java hosts, move menu imports from `io.github.fishingnetstudios.ghe.menu` to `io.github.fishingnetstudios.ghe.interaction.menu`. Import `Medium` from `interaction` and the prompt types from `interaction.text`. Replace calls to the old `TextPrompt` constructor with [individual prompts and a selector](v0.1/interaction.md#4-choosing-a-medium). The new `TextPrompt` interface describes one medium. `TextPromptConfig.render()` returns a `TextPromptSelector`, so existing `render().bind(...)` chains still work. Keep the same YAML. Only text media are valid in `mediums`.
+For Java hosts, move menu imports from `io.github.fishingnetstudios.ghe.menu` to `io.github.fishingnetstudios.ghe.interaction.menu`. Import `Medium` from `interaction` and the prompt types from `interaction.text`. Replace calls to the old `TextPrompt` constructor with [individual prompts and a selector](v0.1/interaction.md#4-choosing-a-medium). The new `TextPrompt` interface describes one medium. `TextPromptConfig.render()` returns a `TextPromptSelector`, so existing `render().bind(...)` chains still work. Only text media are valid in `mediums`.
 
-Use `chat.messages` in place of the old singular `chat.message`. Each entry is a MiniMessage template. In command mode only the words inside `<reply>` suggest the current command if any entry uses the tag. Without it Ghe makes each line clickable, preserving explicit click events. Clicking fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Other players and previous openings cannot reuse the token. Java callers can mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`. The tag has no reply action in ordinary chat or book instructions.
+Put MiniMessage instructions under the matching method in `sign.messages`, `book.messages`, `chat.messages` and `command.messages`. Only the active method sends its list. Sign messages appear in chat, separate from the editor's `sign.lines`. Use `[]` to suppress instructions for a method.
+
+Older files with only `chat.messages` still share that list across chat, book and command. Adding any of the other three message lists switches to separate instructions. Move command links into `command.messages` when migrating.
+
+In command mode only the words inside `<reply>` suggest the current command if any entry uses the tag. Without it Ghe makes each line clickable, preserving explicit click events. Clicking fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Other players and previous openings cannot reuse the token. Java callers can mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`. The tag has no reply action in sign, ordinary chat or book instructions.
 
 Sign input starts at index 0. The last included index defaults to 0 and must be less than `max(1, lines.size())`. Omitted lines, `[]` and `[""]` all give a blank first line. Supply at most four lines. Each configured line from index 0 through the last captured index must be exactly `""` (`Component.empty()` in Java). Put instructions after the input lines. Spaces and formatting tags count as content. Selected lines are joined with newlines, including blank lines, before length validation. Use `captureInputUntilIndex` with Config's default naming policy.
 

@@ -31,6 +31,8 @@ final class SignPromptSession extends TextPromptSession {
 
   @Override
   void show() {
+    sendInstructions(prompt.messages());
+    if (!active()) return;
     Player player = player();
     Location origin = player.getLocation();
     if (service().prompts.signs == null) {

@@ -17,6 +17,7 @@ import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Ordered prompt settings. Bind the rendered definition before publishing.
@@ -44,8 +45,12 @@ public final class TextPromptConfig implements GheModel {
   private Book book = new Book();
 
   @Optional
-  @Describe({"Reply instructions."})
+  @Describe({"Ordinary chat settings."})
   private Chat chat = new Chat();
+
+  @Optional
+  @Describe({"Suggested command instructions."})
+  private Command command = new Command();
 
   private TextPromptConfig() {}
 
@@ -76,6 +81,10 @@ public final class TextPromptConfig implements GheModel {
     return value == Medium.CHAT && !chat.ordinary ? Medium.COMMAND : value;
   }
 
+  private static List<Component> instructions(List<TextTemplate> templates, TagResolver resolver) {
+    return templates.stream().map(message -> message.render(resolver)).toList();
+  }
+
   /** Renders ordered choices without opening a session. @since 0.1.0 */
   public TextPromptSelector render(TagResolver... tags) {
     TagResolver replies =
@@ -83,8 +92,22 @@ public final class TextPromptConfig implements GheModel {
             .resolver(TagResolver.resolver("reply", Tag.styling(TextPrompt.REPLY)))
             .resolvers(tags)
             .build();
-    List<Component> messages =
-        chat.messages.stream().map(message -> message.render(replies)).toList();
+    List<Component> chatMessages = instructions(chat.messages, replies);
+    // Older files used chat.messages for all three non-sign prompts.
+    boolean legacy = sign.messages == null && book.messages == null && command.messages == null;
+    List<Component> bookMessages =
+        book.messages != null
+            ? instructions(book.messages, replies)
+            : legacy
+                ? chatMessages
+                : List.of(
+                    Component.text("Open the book in your hotbar and click Done after editing."));
+    List<Component> commandMessages =
+        command.messages != null
+            ? instructions(command.messages, replies)
+            : legacy ? chatMessages : List.of(Component.text("Enter your reply"));
+    List<Component> signMessages =
+        sign.messages == null ? List.of() : instructions(sign.messages, replies);
     List<Component> lines = sign.lines.stream().map(line -> line.render(tags)).toList();
     Component title = book.title.render(tags);
     return new TextPromptSelector(
@@ -93,10 +116,15 @@ public final class TextPromptConfig implements GheModel {
             .<TextPrompt>map(medium ->
                 switch (medium) {
                   case SIGN ->
-                      new SignPrompt(lines, sign.captureInputUntilIndex, maxLength, timeoutTicks);
-                  case COMMAND -> new CommandPrompt(messages, maxLength, timeoutTicks);
-                  case CHAT -> new ChatPrompt(messages, maxLength, timeoutTicks);
-                  case BOOK -> new BookPrompt(title, messages, maxLength, timeoutTicks);
+                      new SignPrompt(
+                          lines,
+                          sign.captureInputUntilIndex,
+                          signMessages,
+                          maxLength,
+                          timeoutTicks);
+                  case COMMAND -> new CommandPrompt(commandMessages, maxLength, timeoutTicks);
+                  case CHAT -> new ChatPrompt(chatMessages, maxLength, timeoutTicks);
+                  case BOOK -> new BookPrompt(title, bookMessages, maxLength, timeoutTicks);
                   case MENU -> throw new IllegalArgumentException("MENU cannot receive text");
                 })
             .toList());
@@ -108,20 +136,33 @@ public final class TextPromptConfig implements GheModel {
     private boolean ordinary;
 
     @Optional
-    @Describe({
-      "Ordered MiniMessage instructions. Defaults to one line, Enter your reply.",
-      "Use <reply>Click here</reply> to suggest a command only on that part."
-    })
+    @Describe({"Ordinary chat instructions. Legacy files also use these for books and commands."})
     private List<TextTemplate> messages = List.of(new TextTemplate("Enter your reply"));
+  }
+
+  public static final class Command {
+    @Optional
+    @Describe({
+      "Suggested command messages. Use <reply>Click here</reply> to mark the clickable text."
+    })
+    private @Nullable List<TextTemplate> messages;
   }
 
   public static final class Book {
     @Optional
-    @Describe({"Writable book title."})
+    @Describe({"Instructions sent after placing the temporary book in the hotbar."})
+    private @Nullable List<TextTemplate> messages;
+
+    @Optional
+    @Describe({"Display name of the temporary book. Players do not need to sign it."})
     private TextTemplate title = new TextTemplate("Enter text");
   }
 
   public static final class Sign implements GheModel {
+    @Optional
+    @Describe({"Chat instructions for the sign editor. Defaults to no messages."})
+    private @Nullable List<TextTemplate> messages;
+
     @Optional
     @Describe({
       "Up to four sign lines. Every captured line must be an empty string.",

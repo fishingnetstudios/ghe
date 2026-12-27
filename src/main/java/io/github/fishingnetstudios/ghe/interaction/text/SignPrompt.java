@@ -9,9 +9,20 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /** Use up to four lines. Captured lines through the inclusive index must be empty. @since 0.1.0 */
 public record SignPrompt(
-    List<Component> lines, int captureInputUntilIndex, int maxLength, long timeoutTicks)
+    List<Component> lines,
+    int captureInputUntilIndex,
+    List<Component> messages,
+    int maxLength,
+    long timeoutTicks)
     implements TextPrompt {
+  /** Creates a sign with no additional chat instructions. @since 0.1.0 */
+  public SignPrompt(
+      List<Component> lines, int captureInputUntilIndex, int maxLength, long timeoutTicks) {
+    this(lines, captureInputUntilIndex, List.of(), maxLength, timeoutTicks);
+  }
+
   public SignPrompt {
+    messages = CommandPrompt.instructions(List.copyOf(checkNotNull(messages, "messages")), null);
     lines = List.copyOf(checkNotNull(lines, "lines"));
     checkArgument(lines.size() <= 4, "Expected at most four sign lines");
     checkArgument(
