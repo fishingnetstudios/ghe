@@ -14,24 +14,26 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class CompassConfig implements GheModel {
-    @Describe({"World key and block coordinates. The world must be loaded.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private LocationConfig lodestone;
+  @Describe({
+    "World key and block coordinates. The world must be loaded.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Validate("not-null")
+  private LocationConfig lodestone;
 
-    @Describe({
-            "Check that a lodestone still exists. Set false for a virtual destination.",
-            "Requires Paper 1.21.4 or later."
-    })
-    @Optional
-    private @Nullable Boolean tracked;
+  @Describe({
+    "Check that a lodestone still exists. Set false for a virtual destination.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Optional
+  private @Nullable Boolean tracked;
 
-    private CompassConfig() {
+  private CompassConfig() {}
+
+  void apply(CompassMeta target) {
+    target.setLodestone(lodestone.resolve());
+    if (tracked != null) {
+      target.setLodestoneTracked(tracked);
     }
-
-    void apply(CompassMeta target) {
-        target.setLodestone(lodestone.resolve());
-        if (tracked != null) {
-            target.setLodestoneTracked(tracked);
-        }
-    }
+  }
 }

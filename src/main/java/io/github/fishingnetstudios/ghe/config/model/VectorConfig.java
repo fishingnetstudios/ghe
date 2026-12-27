@@ -10,24 +10,23 @@ import org.bukkit.util.Vector;
  * @since 0.1.0
  */
 public final class VectorConfig implements GheModel {
-    @Describe("Finite X coordinate.")
-    private double x;
+  @Describe("Finite X coordinate.")
+  private double x;
 
-    @Describe("Finite Y coordinate.")
-    private double y;
+  @Describe("Finite Y coordinate.")
+  private double y;
 
-    @Describe("Finite Z coordinate.")
-    private double z;
+  @Describe("Finite Z coordinate.")
+  private double z;
 
-    private VectorConfig() {
-    }
+  private VectorConfig() {}
 
-    /**
-     * Creates a fresh mutable vector.
-     *
-     * @since 0.1.0
-     */
-    public Vector create() {
-        return new Vector(x, y, z);
-    }
+  /**
+   * Creates a fresh mutable vector.
+   *
+   * @since 0.1.0
+   */
+  public Vector create() {
+    return new Vector(x, y, z);
+  }
 }

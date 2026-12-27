@@ -12,14 +12,13 @@ import org.bukkit.inventory.meta.ShieldMeta;
  * @since 0.1.0
  */
 public final class ShieldConfig implements GheModel {
-    @Describe({"Background dye, for example red.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private DyeColor baseColor;
+  @Describe({"Background dye, for example red.", "Requires Paper 1.21.4 or later."})
+  @Validate("not-null")
+  private DyeColor baseColor;
 
-    private ShieldConfig() {
-    }
+  private ShieldConfig() {}
 
-    void apply(ShieldMeta target) {
-        target.setBaseColor(baseColor);
-    }
+  void apply(ShieldMeta target) {
+    target.setBaseColor(baseColor);
+  }
 }

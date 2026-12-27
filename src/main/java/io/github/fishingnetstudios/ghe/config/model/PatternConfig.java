@@ -16,28 +16,28 @@ import org.bukkit.block.banner.Pattern;
  * @since 0.1.0
  */
 public final class PatternConfig implements GheModel {
-    @Describe("Dye color, for example white.")
-    @Validate("not-null")
-    private DyeColor color;
+  @Describe("Dye color, for example white.")
+  @Validate("not-null")
+  private DyeColor color;
 
-    @Describe("Banner pattern key, for example minecraft:stripe_center.")
-    @Validate("not-null")
-    private NamespacedKey pattern;
+  @Describe("Banner pattern key, for example minecraft:stripe_center.")
+  @Validate("not-null")
+  private NamespacedKey pattern;
 
-    private PatternConfig() {
-    }
+  private PatternConfig() {}
 
-    @Override
-    public void validate(ValidationContext context) {
-        context.checkOnOwner(() -> ModelChecks.registered(context, "pattern", RegistryKey.BANNER_PATTERN, pattern));
-    }
+  @Override
+  public void validate(ValidationContext context) {
+    context.checkOnOwner(
+        () -> ModelChecks.registered(context, "pattern", RegistryKey.BANNER_PATTERN, pattern));
+  }
 
-    /**
-     * Resolves a fresh banner pattern on the server owner.
-     *
-     * @since 0.1.0
-     */
-    public Pattern resolve() {
-        return new Pattern(color, ModelChecks.resolve(RegistryKey.BANNER_PATTERN, pattern));
-    }
+  /**
+   * Resolves a fresh banner pattern on the server owner.
+   *
+   * @since 0.1.0
+   */
+  public Pattern resolve() {
+    return new Pattern(color, ModelChecks.resolve(RegistryKey.BANNER_PATTERN, pattern));
+  }
 }

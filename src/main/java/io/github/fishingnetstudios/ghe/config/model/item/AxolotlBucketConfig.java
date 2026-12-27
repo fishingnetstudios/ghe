@@ -12,14 +12,13 @@ import org.bukkit.inventory.meta.AxolotlBucketMeta;
  * @since 0.1.0
  */
 public final class AxolotlBucketConfig implements GheModel {
-    @Describe({"Axolotl color variant, for example lucy or blue.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private Axolotl.Variant variant;
+  @Describe({"Axolotl color variant, for example lucy or blue.", "Requires Paper 1.21.4 or later."})
+  @Validate("not-null")
+  private Axolotl.Variant variant;
 
-    private AxolotlBucketConfig() {
-    }
+  private AxolotlBucketConfig() {}
 
-    void apply(AxolotlBucketMeta target) {
-        target.setVariant(variant);
-    }
+  void apply(AxolotlBucketMeta target) {
+    target.setVariant(variant);
+  }
 }

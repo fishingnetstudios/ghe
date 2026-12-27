@@ -14,14 +14,16 @@ import org.bukkit.inventory.meta.BundleMeta;
  * @since 0.1.0
  */
 public final class BundleConfig implements GheModel {
-    @Describe({"Nested item definitions. An empty list clears the bundle.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private List<ItemStackConfig> items;
+  @Describe({
+    "Nested item definitions. An empty list clears the bundle.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Validate("not-null")
+  private List<ItemStackConfig> items;
 
-    private BundleConfig() {
-    }
+  private BundleConfig() {}
 
-    void apply(BundleMeta target, TagResolver[] placeholders) {
-        target.setItems(items.stream().map(item -> item.render(placeholders)).toList());
-    }
+  void apply(BundleMeta target, TagResolver[] placeholders) {
+    target.setItems(items.stream().map(item -> item.render(placeholders)).toList());
+  }
 }

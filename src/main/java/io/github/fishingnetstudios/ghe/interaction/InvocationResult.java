@@ -10,11 +10,13 @@ import static com.google.common.base.Preconditions.checkNotNull;
  * @since 0.1.0
  */
 public sealed interface InvocationResult<T> {
-    record Success<T>(T value) implements InvocationResult<T> {}
-    record Cancelled<T>() implements InvocationResult<T> {}
-    record Interrupted<T>(InterruptionReason reason) implements InvocationResult<T> {
-        public Interrupted {
-            checkNotNull(reason, "reason");
-        }
+  record Success<T>(T value) implements InvocationResult<T> {}
+
+  record Cancelled<T>() implements InvocationResult<T> {}
+
+  record Interrupted<T>(InterruptionReason reason) implements InvocationResult<T> {
+    public Interrupted {
+      checkNotNull(reason, "reason");
     }
+  }
 }

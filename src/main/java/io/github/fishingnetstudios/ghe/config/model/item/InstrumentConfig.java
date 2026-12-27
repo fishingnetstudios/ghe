@@ -15,19 +15,21 @@ import org.bukkit.inventory.meta.MusicInstrumentMeta;
  * @since 0.1.0
  */
 public final class InstrumentConfig implements GheModel {
-    @Describe({"Instrument key, for example minecraft:ponder_goat_horn.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private NamespacedKey key;
+  @Describe({
+    "Instrument key, for example minecraft:ponder_goat_horn.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Validate("not-null")
+  private NamespacedKey key;
 
-    private InstrumentConfig() {
-    }
+  private InstrumentConfig() {}
 
-    @Override
-    public void validate(ValidationContext context) {
-        context.checkOnOwner(() -> ModelChecks.registered(context, "key", RegistryKey.INSTRUMENT, key));
-    }
+  @Override
+  public void validate(ValidationContext context) {
+    context.checkOnOwner(() -> ModelChecks.registered(context, "key", RegistryKey.INSTRUMENT, key));
+  }
 
-    void apply(MusicInstrumentMeta target) {
-        target.setInstrument(ModelChecks.resolve(RegistryKey.INSTRUMENT, key));
-    }
+  void apply(MusicInstrumentMeta target) {
+    target.setInstrument(ModelChecks.resolve(RegistryKey.INSTRUMENT, key));
+  }
 }

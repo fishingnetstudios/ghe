@@ -16,23 +16,26 @@ import org.bukkit.block.banner.Pattern;
  * @since 0.1.0
  */
 public final class BannerLayerConfig implements GheModel {
-    @Describe({"Pattern registry key, for example minecraft:stripe_center.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private NamespacedKey pattern;
+  @Describe({
+    "Pattern registry key, for example minecraft:stripe_center.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Validate("not-null")
+  private NamespacedKey pattern;
 
-    @Describe({"Dye name, for example light_blue.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private DyeColor color;
+  @Describe({"Dye name, for example light_blue.", "Requires Paper 1.21.4 or later."})
+  @Validate("not-null")
+  private DyeColor color;
 
-    private BannerLayerConfig() {
-    }
+  private BannerLayerConfig() {}
 
-    @Override
-    public void validate(ValidationContext context) {
-        context.checkOnOwner(() -> ModelChecks.registered(context, "pattern", RegistryKey.BANNER_PATTERN, pattern));
-    }
+  @Override
+  public void validate(ValidationContext context) {
+    context.checkOnOwner(
+        () -> ModelChecks.registered(context, "pattern", RegistryKey.BANNER_PATTERN, pattern));
+  }
 
-    Pattern create() {
-        return new Pattern(color, ModelChecks.resolve(RegistryKey.BANNER_PATTERN, pattern));
-    }
+  Pattern create() {
+    return new Pattern(color, ModelChecks.resolve(RegistryKey.BANNER_PATTERN, pattern));
+  }
 }

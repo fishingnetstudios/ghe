@@ -17,46 +17,46 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class CustomModelDataConfig implements GheModel {
-    @Describe({"Numeric selectors, for example [42.0].", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable List<Float> floats;
+  @Describe({"Numeric selectors, for example [42.0].", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable List<Float> floats;
 
-    @Describe({"Boolean selectors, for example [true, false].", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable List<Boolean> flags;
+  @Describe({"Boolean selectors, for example [true, false].", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable List<Boolean> flags;
 
-    @Describe({"String selectors, for example [spawn].", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable List<String> strings;
+  @Describe({"String selectors, for example [spawn].", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable List<String> strings;
 
-    @Describe({"Tint selectors, for example ['#77AAFF'].", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable List<Color> colors;
+  @Describe({"Tint selectors, for example ['#77AAFF'].", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable List<Color> colors;
 
-    private CustomModelDataConfig() {
+  private CustomModelDataConfig() {}
+
+  @Override
+  public void validate(ValidationContext context) {
+    if (floats != null && floats.stream().anyMatch(value -> !Float.isFinite(value))) {
+      throw context.error(
+          "floats", "ghe.config.item.model_floats", Map.of(), "expected finite numbers.");
     }
+  }
 
-    @Override
-    public void validate(ValidationContext context) {
-        if (floats != null && floats.stream().anyMatch(value -> !Float.isFinite(value))) {
-            throw context.error("floats", "ghe.config.item.model_floats", Map.of(), "expected finite numbers.");
-        }
+  void apply(ItemMeta target) {
+    CustomModelDataComponent value = target.getCustomModelDataComponent();
+    if (floats != null) {
+      value.setFloats(floats);
     }
-
-    void apply(ItemMeta target) {
-        CustomModelDataComponent value = target.getCustomModelDataComponent();
-        if (floats != null) {
-            value.setFloats(floats);
-        }
-        if (flags != null) {
-            value.setFlags(flags);
-        }
-        if (strings != null) {
-            value.setStrings(strings);
-        }
-        if (colors != null) {
-            value.setColors(colors);
-        }
-        target.setCustomModelDataComponent(value);
+    if (flags != null) {
+      value.setFlags(flags);
     }
+    if (strings != null) {
+      value.setStrings(strings);
+    }
+    if (colors != null) {
+      value.setColors(colors);
+    }
+    target.setCustomModelDataComponent(value);
+  }
 }

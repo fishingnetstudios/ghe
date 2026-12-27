@@ -23,44 +23,54 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class BlockPredicateConfig implements GheModel {
-    @Describe({
-            "Block keys to match, for example [minecraft:stone, minecraft:dirt]. Choose blocks or tag.",
-            "Requires Paper 1.21.4 or later."
-    })
-    @Optional
-    private @Nullable List<NamespacedKey> blocks;
+  @Describe({
+    "Block keys to match, for example [minecraft:stone, minecraft:dirt]. Choose blocks or tag.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Optional
+  private @Nullable List<NamespacedKey> blocks;
 
-    @Describe({"Block tag without #, for example minecraft:logs.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable NamespacedKey tag;
+  @Describe({"Block tag without #, for example minecraft:logs.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable NamespacedKey tag;
 
-    private BlockPredicateConfig() {
+  private BlockPredicateConfig() {}
+
+  @Override
+  public void validate(ValidationContext context) {
+    if ((blocks == null) == (tag == null) || blocks != null && blocks.isEmpty()) {
+      throw context.error(
+          "blocks",
+          "ghe.config.item.predicate",
+          Map.of(),
+          "expected a nonempty block list or one block tag.");
     }
-
-    @Override
-    public void validate(ValidationContext context) {
-        if ((blocks == null) == (tag == null) || blocks != null && blocks.isEmpty()) {
-            throw context.error("blocks", "ghe.config.item.predicate", Map.of(),
-                    "expected a nonempty block list or one block tag.");
+    context.checkOnOwner(() -> {
+      if (tag != null) {
+        if (!RegistryAccess.registryAccess()
+            .getRegistry(RegistryKey.BLOCK)
+            .hasTag(TagKey.create(RegistryKey.BLOCK, tag))) {
+          throw context.error(
+              "tag",
+              "ghe.config.item.block_tag",
+              Map.of("key", tag.asString()),
+              "unknown block tag " + tag + ".");
         }
-        context.checkOnOwner(() -> {
-            if (tag != null) {
-                if (!RegistryAccess.registryAccess().getRegistry(RegistryKey.BLOCK)
-                        .hasTag(TagKey.create(RegistryKey.BLOCK, tag))) {
-                    throw context.error("tag", "ghe.config.item.block_tag", Map.of("key", tag.asString()),
-                            "unknown block tag " + tag + ".");
-                }
-            } else {
-                blocks.forEach(key -> ModelChecks.registered(context, "blocks", RegistryKey.BLOCK, key));
-            }
-        });
-    }
+      } else {
+        blocks.forEach(key -> ModelChecks.registered(context, "blocks", RegistryKey.BLOCK, key));
+      }
+    });
+  }
 
-    BlockPredicate create() {
-        RegistryKeySet<BlockType> keys = tag != null
-                ? RegistryAccess.registryAccess().getRegistry(RegistryKey.BLOCK).getTag(TagKey.create(RegistryKey.BLOCK, tag))
-                : RegistrySet.keySetFromValues(RegistryKey.BLOCK,
-                        blocks.stream().map(key -> ModelChecks.resolve(RegistryKey.BLOCK, key)).toList());
-        return BlockPredicate.predicate().blocks(keys).build();
-    }
+  BlockPredicate create() {
+    RegistryKeySet<BlockType> keys =
+        tag != null
+            ? RegistryAccess.registryAccess()
+                .getRegistry(RegistryKey.BLOCK)
+                .getTag(TagKey.create(RegistryKey.BLOCK, tag))
+            : RegistrySet.keySetFromValues(
+                RegistryKey.BLOCK,
+                blocks.stream().map(key -> ModelChecks.resolve(RegistryKey.BLOCK, key)).toList());
+    return BlockPredicate.predicate().blocks(keys).build();
+  }
 }

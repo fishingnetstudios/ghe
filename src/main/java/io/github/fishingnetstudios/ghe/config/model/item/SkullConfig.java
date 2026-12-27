@@ -14,35 +14,34 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class SkullConfig implements GheModel {
-    @Describe({
-            "UUID, optional name and optional texture property. No online player required.",
-            "Requires Paper 1.21.4 or later."
-    })
-    @Optional
-    private @Nullable PlayerProfileConfig profile;
+  @Describe({
+    "UUID, optional name and optional texture property. No online player required.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Optional
+  private @Nullable PlayerProfileConfig profile;
 
-    @Describe({
-            "Sound when placed on a note block, for example minecraft:entity.fox.ambient.",
-            "Requires Paper 1.21.4 or later."
-    })
-    @Optional
-    private @Nullable NamespacedKey noteBlockSound;
+  @Describe({
+    "Sound when placed on a note block, for example minecraft:entity.fox.ambient.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Optional
+  private @Nullable NamespacedKey noteBlockSound;
 
-    private SkullConfig() {
+  private SkullConfig() {}
+
+  void applySkin(ItemStack stack) {
+    if (profile != null) {
+      profile.applySkin(stack);
     }
+  }
 
-    void applySkin(ItemStack stack) {
-        if (profile != null) {
-            profile.applySkin(stack);
-        }
+  void apply(SkullMeta target) {
+    if (profile != null && !profile.hasSkinPatch()) {
+      target.setPlayerProfile(profile.create());
     }
-
-    void apply(SkullMeta target) {
-        if (profile != null && !profile.hasSkinPatch()) {
-            target.setPlayerProfile(profile.create());
-        }
-        if (noteBlockSound != null) {
-            target.setNoteBlockSound(noteBlockSound);
-        }
+    if (noteBlockSound != null) {
+      target.setNoteBlockSound(noteBlockSound);
     }
+  }
 }

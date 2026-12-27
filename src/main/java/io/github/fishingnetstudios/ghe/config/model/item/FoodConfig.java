@@ -15,43 +15,46 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class FoodConfig implements GheModel {
-    @Describe({"Hunger points restored, for example 4.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Integer nutrition;
+  @Describe({"Hunger points restored, for example 4.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Integer nutrition;
 
-    @Describe({"Saturation points restored, for example 2.4.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Float saturation;
+  @Describe({"Saturation points restored, for example 2.4.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Float saturation;
 
-    @Describe({"Allow consumption even when full.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Boolean alwaysEdible;
+  @Describe({"Allow consumption even when full.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Boolean alwaysEdible;
 
-    private FoodConfig() {
+  private FoodConfig() {}
+
+  @Override
+  public void validate(ValidationContext context) {
+    if (nutrition != null && nutrition < 0) {
+      throw context.error(
+          "nutrition", "ghe.config.item.nutrition", Map.of(), "expected nonnegative hunger.");
     }
-
-    @Override
-    public void validate(ValidationContext context) {
-        if (nutrition != null && nutrition < 0) {
-            throw context.error("nutrition", "ghe.config.item.nutrition", Map.of(), "expected nonnegative hunger.");
-        }
-        if (saturation != null && (!Float.isFinite(saturation) || saturation < 0)) {
-            throw context.error("saturation", "ghe.config.item.saturation", Map.of(),
-                    "expected finite nonnegative saturation.");
-        }
+    if (saturation != null && (!Float.isFinite(saturation) || saturation < 0)) {
+      throw context.error(
+          "saturation",
+          "ghe.config.item.saturation",
+          Map.of(),
+          "expected finite nonnegative saturation.");
     }
+  }
 
-    void apply(ItemMeta target) {
-        FoodComponent value = target.getFood();
-        if (nutrition != null) {
-            value.setNutrition(nutrition);
-        }
-        if (saturation != null) {
-            value.setSaturation(saturation);
-        }
-        if (alwaysEdible != null) {
-            value.setCanAlwaysEat(alwaysEdible);
-        }
-        target.setFood(value);
+  void apply(ItemMeta target) {
+    FoodComponent value = target.getFood();
+    if (nutrition != null) {
+      value.setNutrition(nutrition);
     }
+    if (saturation != null) {
+      value.setSaturation(saturation);
+    }
+    if (alwaysEdible != null) {
+      value.setCanAlwaysEat(alwaysEdible);
+    }
+    target.setFood(value);
+  }
 }

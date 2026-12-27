@@ -108,6 +108,13 @@ Keep short work on its owner. Use Paper's schedulers with the host plugin for de
 
 ## Verify the change
 
+After editing Java sources or tests, run `spotlessApply` and ensure `spotlessCheck` passes for each affected build. Ghe and Warps use separate Gradle builds. Run the applicable commands from the repository root and replace `./gradlew` with `.\gradlew.bat` on Windows.
+
+```sh
+./gradlew spotlessApply spotlessCheck
+./gradlew -p examples/warps spotlessApply spotlessCheck
+```
+
 For catalog or loading changes, test partial locales in both representations, invalid overrides, startup without listeners, delayed or failed Paper checks, overlapping reloads and disable during loading. Verify one host report per current failure. For menus, verify a single listener registration across reloads and idempotent close.
 
 For configuration changes, round-trip a nested schema through independent default and kebab-case factories. Check output names and diagnostic paths. Exercise omitted versus malformed values, removal of an override on reload, cross-field failures and locale-independent parsing.

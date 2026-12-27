@@ -15,26 +15,28 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class SkinPatchConfig implements GheModel {
-    @Describe({"Body texture asset, for example warps:skins/guide.", "Requires Paper 1.21.9 or later."})
-    @Optional
-    private @Nullable Key body;
+  @Describe({
+    "Body texture asset, for example warps:skins/guide.",
+    "Requires Paper 1.21.9 or later."
+  })
+  @Optional
+  private @Nullable Key body;
 
-    @Describe({"Cape asset, for example warps:capes/guide.", "Requires Paper 1.21.9 or later."})
-    @Optional
-    private @Nullable Key cape;
+  @Describe({"Cape asset, for example warps:capes/guide.", "Requires Paper 1.21.9 or later."})
+  @Optional
+  private @Nullable Key cape;
 
-    @Describe({"Elytra asset, for example warps:wings/guide.", "Requires Paper 1.21.9 or later."})
-    @Optional
-    private @Nullable Key elytra;
+  @Describe({"Elytra asset, for example warps:wings/guide.", "Requires Paper 1.21.9 or later."})
+  @Optional
+  private @Nullable Key elytra;
 
-    @Describe({"Skin geometry, for example slim or classic.", "Requires Paper 1.21.9 or later."})
-    @Optional
-    private @Nullable PlayerTextures.SkinModel model;
+  @Describe({"Skin geometry, for example slim or classic.", "Requires Paper 1.21.9 or later."})
+  @Optional
+  private @Nullable PlayerTextures.SkinModel model;
 
-    private SkinPatchConfig() {
-    }
+  private SkinPatchConfig() {}
 
-    void apply(ResolvableProfile.Builder builder) {
-        ItemComponentAccess.skin(builder, body, cape, elytra, model);
-    }
+  void apply(ResolvableProfile.Builder builder) {
+    ItemComponentAccess.skin(builder, body, cape, elytra, model);
+  }
 }

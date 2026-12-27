@@ -9,15 +9,15 @@ import net.kyori.adventure.text.event.ClickEvent;
  * @since 0.1.0
  */
 public sealed interface TextPrompt permits SignPrompt, CommandPrompt, ChatPrompt, BookPrompt {
-    /** Marks a command suggestion in an instruction component. @since 0.1.0 */
-    ClickEvent REPLY = ClickEvent.suggestCommand("/ghe:reply");
+  /** Marks a command suggestion in an instruction component. @since 0.1.0 */
+  ClickEvent REPLY = ClickEvent.suggestCommand("/ghe:reply");
 
-    /** The single input surface. @since 0.1.0 */
-    Medium medium();
+  /** The single input surface. @since 0.1.0 */
+  Medium medium();
 
-    /** Maximum number of UTF-16 units. @since 0.1.0 */
-    int maxLength();
+  /** Maximum number of UTF-16 units. @since 0.1.0 */
+  int maxLength();
 
-    /** Timeout for each opening, in ticks. @since 0.1.0 */
-    long timeoutTicks();
+  /** Timeout for each opening, in ticks. @since 0.1.0 */
+  long timeoutTicks();
 }

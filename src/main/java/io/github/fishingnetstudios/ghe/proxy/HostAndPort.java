@@ -11,8 +11,8 @@ import static com.google.common.base.Preconditions.checkNotNull;
  * @since 0.1.0
  */
 public record HostAndPort(String host, int port) {
-    public HostAndPort {
-        checkArgument(!checkNotNull(host, "host").isBlank(), "Host must not be blank");
-        checkArgument(port >= 0 && port <= 65535, "Port must be between 0 and 65535: %s", port);
-    }
+  public HostAndPort {
+    checkArgument(!checkNotNull(host, "host").isBlank(), "Host must not be blank");
+    checkArgument(port >= 0 && port <= 65535, "Port must be between 0 and 65535: %s", port);
+  }
 }

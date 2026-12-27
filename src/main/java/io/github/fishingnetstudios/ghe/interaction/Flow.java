@@ -11,5 +11,5 @@ import org.bukkit.entity.Player;
  */
 @FunctionalInterface
 public interface Flow<I, O> {
-    Session<O> start(Player player, I input);
+  Session<O> start(Player player, I input);
 }

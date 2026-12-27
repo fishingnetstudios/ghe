@@ -17,29 +17,35 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta;
  * @since 0.1.0
  */
 public final class StoredEnchantmentsConfig implements GheModel {
-    @Describe({
-            "Enchantment keys and legal levels, for example {minecraft:sharpness: 3}.",
-            "Requires Paper 1.21.4 or later."
-    })
-    @Validate("not-null")
-    private Map<NamespacedKey, Integer> levels;
+  @Describe({
+    "Enchantment keys and legal levels, for example {minecraft:sharpness: 3}.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Validate("not-null")
+  private Map<NamespacedKey, Integer> levels;
 
-    private StoredEnchantmentsConfig() {
-    }
+  private StoredEnchantmentsConfig() {}
 
-    @Override
-    public void validate(ValidationContext context) {
-        context.checkOnOwner(() -> levels.forEach((key, level) -> {
-            Enchantment enchantment = ModelChecks.lookup(RegistryKey.ENCHANTMENT, key);
-            if (enchantment == null || level < enchantment.getStartLevel() || level > enchantment.getMaxLevel()) {
-                throw context.entryError("levels", key.asString(), "ghe.config.item.stored_enchantment",
-                        Map.of("key", key.asString()), "expected a registered enchantment and a supported level.");
-            }
+  @Override
+  public void validate(ValidationContext context) {
+    context.checkOnOwner(() ->
+        levels.forEach((key, level) -> {
+          Enchantment enchantment = ModelChecks.lookup(RegistryKey.ENCHANTMENT, key);
+          if (enchantment == null
+              || level < enchantment.getStartLevel()
+              || level > enchantment.getMaxLevel()) {
+            throw context.entryError(
+                "levels",
+                key.asString(),
+                "ghe.config.item.stored_enchantment",
+                Map.of("key", key.asString()),
+                "expected a registered enchantment and a supported level.");
+          }
         }));
-    }
+  }
 
-    void apply(EnchantmentStorageMeta target) {
-        levels.forEach((key, level) -> target.addStoredEnchant(
-                ModelChecks.resolve(RegistryKey.ENCHANTMENT, key), level, false));
-    }
+  void apply(EnchantmentStorageMeta target) {
+    levels.forEach((key, level) ->
+        target.addStoredEnchant(ModelChecks.resolve(RegistryKey.ENCHANTMENT, key), level, false));
+  }
 }

@@ -10,24 +10,23 @@ import org.bukkit.util.BlockVector;
  * @since 0.1.0
  */
 public final class BlockVectorConfig implements GheModel {
-    @Describe("Integer X block coordinate.")
-    private int x;
+  @Describe("Integer X block coordinate.")
+  private int x;
 
-    @Describe("Integer Y block coordinate.")
-    private int y;
+  @Describe("Integer Y block coordinate.")
+  private int y;
 
-    @Describe("Integer Z block coordinate.")
-    private int z;
+  @Describe("Integer Z block coordinate.")
+  private int z;
 
-    private BlockVectorConfig() {
-    }
+  private BlockVectorConfig() {}
 
-    /**
-     * Creates a fresh mutable block vector.
-     *
-     * @since 0.1.0
-     */
-    public BlockVector create() {
-        return new BlockVector(x, y, z);
-    }
+  /**
+   * Creates a fresh mutable block vector.
+   *
+   * @since 0.1.0
+   */
+  public BlockVector create() {
+    return new BlockVector(x, y, z);
+  }
 }

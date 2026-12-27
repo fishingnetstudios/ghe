@@ -16,32 +16,32 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class UseCooldownConfig implements GheModel {
-    @Describe({"Positive duration in seconds, for example 1.5.", "Requires Paper 1.21.4 or later."})
-    private float seconds;
+  @Describe({"Positive duration in seconds, for example 1.5.", "Requires Paper 1.21.4 or later."})
+  private float seconds;
 
-    @Describe({
-            "Shared cooldown key, for example warps:travel. Omit for the item default.",
-            "Requires Paper 1.21.4 or later."
-    })
-    @Optional
-    private @Nullable NamespacedKey group;
+  @Describe({
+    "Shared cooldown key, for example warps:travel. Omit for the item default.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Optional
+  private @Nullable NamespacedKey group;
 
-    private UseCooldownConfig() {
+  private UseCooldownConfig() {}
+
+  @Override
+  public void validate(ValidationContext context) {
+    if (!Float.isFinite(seconds) || seconds <= 0) {
+      throw context.error(
+          "seconds", "ghe.config.item.cooldown", Map.of(), "expected finite positive seconds.");
     }
+  }
 
-    @Override
-    public void validate(ValidationContext context) {
-        if (!Float.isFinite(seconds) || seconds <= 0) {
-            throw context.error("seconds", "ghe.config.item.cooldown", Map.of(), "expected finite positive seconds.");
-        }
+  void apply(ItemMeta target) {
+    UseCooldownComponent cooldown = target.getUseCooldown();
+    cooldown.setCooldownSeconds(seconds);
+    if (group != null) {
+      cooldown.setCooldownGroup(group);
     }
-
-    void apply(ItemMeta target) {
-        UseCooldownComponent cooldown = target.getUseCooldown();
-        cooldown.setCooldownSeconds(seconds);
-        if (group != null) {
-            cooldown.setCooldownGroup(group);
-        }
-        target.setUseCooldown(cooldown);
-    }
+    target.setUseCooldown(cooldown);
+  }
 }

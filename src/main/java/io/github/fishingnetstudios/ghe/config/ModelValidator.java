@@ -7,10 +7,10 @@ package io.github.fishingnetstudios.ghe.config;
  */
 @FunctionalInterface
 public interface ModelValidator<T> {
-    /**
-     * Checks detached data and registers any required owner checks.
-     *
-     * @since 0.1.0
-     */
-    void validate(T value, ValidationContext context);
+  /**
+   * Checks detached data and registers any required owner checks.
+   *
+   * @since 0.1.0
+   */
+  void validate(T value, ValidationContext context);
 }

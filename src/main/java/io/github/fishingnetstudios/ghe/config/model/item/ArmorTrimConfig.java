@@ -16,27 +16,28 @@ import org.bukkit.inventory.meta.trim.ArmorTrim;
  * @since 0.1.0
  */
 public final class ArmorTrimConfig implements GheModel {
-    @Describe({"Trim material, for example minecraft:gold.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private NamespacedKey material;
+  @Describe({"Trim material, for example minecraft:gold.", "Requires Paper 1.21.4 or later."})
+  @Validate("not-null")
+  private NamespacedKey material;
 
-    @Describe({"Trim pattern, for example minecraft:coast.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private NamespacedKey pattern;
+  @Describe({"Trim pattern, for example minecraft:coast.", "Requires Paper 1.21.4 or later."})
+  @Validate("not-null")
+  private NamespacedKey pattern;
 
-    private ArmorTrimConfig() {
-    }
+  private ArmorTrimConfig() {}
 
-    @Override
-    public void validate(ValidationContext context) {
-        context.checkOnOwner(() -> {
-            ModelChecks.registered(context, "material", RegistryKey.TRIM_MATERIAL, material);
-            ModelChecks.registered(context, "pattern", RegistryKey.TRIM_PATTERN, pattern);
-        });
-    }
+  @Override
+  public void validate(ValidationContext context) {
+    context.checkOnOwner(() -> {
+      ModelChecks.registered(context, "material", RegistryKey.TRIM_MATERIAL, material);
+      ModelChecks.registered(context, "pattern", RegistryKey.TRIM_PATTERN, pattern);
+    });
+  }
 
-    void apply(ArmorMeta target) {
-        target.setTrim(new ArmorTrim(ModelChecks.resolve(RegistryKey.TRIM_MATERIAL, material),
-                ModelChecks.resolve(RegistryKey.TRIM_PATTERN, pattern)));
-    }
+  void apply(ArmorMeta target) {
+    target.setTrim(
+        new ArmorTrim(
+            ModelChecks.resolve(RegistryKey.TRIM_MATERIAL, material),
+            ModelChecks.resolve(RegistryKey.TRIM_PATTERN, pattern)));
+  }
 }

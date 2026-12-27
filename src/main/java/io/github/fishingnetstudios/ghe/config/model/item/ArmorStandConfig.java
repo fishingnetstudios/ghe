@@ -12,44 +12,43 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class ArmorStandConfig implements GheModel {
-    @Describe({"Hide the stand but keep its equipment visible.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Boolean invisible;
+  @Describe({"Hide the stand but keep its equipment visible.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Boolean invisible;
 
-    @Describe({"Remove the stone base.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Boolean noBasePlate;
+  @Describe({"Remove the stone base.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Boolean noBasePlate;
 
-    @Describe({"Display both arms.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Boolean showArms;
+  @Describe({"Display both arms.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Boolean showArms;
 
-    @Describe({"Use the small stand model.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Boolean small;
+  @Describe({"Use the small stand model.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Boolean small;
 
-    @Describe({"Use the marker hitbox.", "Requires Paper 1.21.4 or later."})
-    @Optional
-    private @Nullable Boolean marker;
+  @Describe({"Use the marker hitbox.", "Requires Paper 1.21.4 or later."})
+  @Optional
+  private @Nullable Boolean marker;
 
-    private ArmorStandConfig() {
+  private ArmorStandConfig() {}
+
+  void apply(ArmorStandMeta target) {
+    if (invisible != null) {
+      target.setInvisible(invisible);
     }
-
-    void apply(ArmorStandMeta target) {
-        if (invisible != null) {
-            target.setInvisible(invisible);
-        }
-        if (noBasePlate != null) {
-            target.setNoBasePlate(noBasePlate);
-        }
-        if (showArms != null) {
-            target.setShowArms(showArms);
-        }
-        if (small != null) {
-            target.setSmall(small);
-        }
-        if (marker != null) {
-            target.setMarker(marker);
-        }
+    if (noBasePlate != null) {
+      target.setNoBasePlate(noBasePlate);
     }
+    if (showArms != null) {
+      target.setShowArms(showArms);
+    }
+    if (small != null) {
+      target.setSmall(small);
+    }
+    if (marker != null) {
+      target.setMarker(marker);
+    }
+  }
 }

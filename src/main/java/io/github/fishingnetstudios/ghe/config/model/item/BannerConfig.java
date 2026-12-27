@@ -12,14 +12,13 @@ import org.bukkit.inventory.meta.BannerMeta;
  * @since 0.1.0
  */
 public final class BannerConfig implements GheModel {
-    @Describe({"Ordered patterns. Use [] to clear the layers.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private List<BannerLayerConfig> patterns;
+  @Describe({"Ordered patterns. Use [] to clear the layers.", "Requires Paper 1.21.4 or later."})
+  @Validate("not-null")
+  private List<BannerLayerConfig> patterns;
 
-    private BannerConfig() {
-    }
+  private BannerConfig() {}
 
-    void apply(BannerMeta target) {
-        target.setPatterns(patterns.stream().map(BannerLayerConfig::create).toList());
-    }
+  void apply(BannerMeta target) {
+    target.setPatterns(patterns.stream().map(BannerLayerConfig::create).toList());
+  }
 }

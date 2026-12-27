@@ -19,35 +19,35 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.1.0
  */
 public final class JukeboxPlayableConfig implements GheModel {
-    @Describe({"Jukebox song key, for example minecraft:cat.", "Requires Paper 1.21.4 or later."})
-    @Validate("not-null")
-    private NamespacedKey song;
+  @Describe({"Jukebox song key, for example minecraft:cat.", "Requires Paper 1.21.4 or later."})
+  @Validate("not-null")
+  private NamespacedKey song;
 
-    @Describe({
-            "Show the song in the tooltip, for example false. Omit to inherit.",
-            "Requires Paper 1.21.4 or later."
-    })
-    @Optional
-    private @Nullable Boolean showInTooltip;
+  @Describe({
+    "Show the song in the tooltip, for example false. Omit to inherit.",
+    "Requires Paper 1.21.4 or later."
+  })
+  @Optional
+  private @Nullable Boolean showInTooltip;
 
-    private JukeboxPlayableConfig() {
+  private JukeboxPlayableConfig() {}
+
+  @Override
+  public void validate(ValidationContext context) {
+    context.checkOnOwner(
+        () -> ModelChecks.registered(context, "song", RegistryKey.JUKEBOX_SONG, song));
+  }
+
+  @Nullable Boolean show() {
+    return showInTooltip;
+  }
+
+  void apply(ItemMeta target) {
+    JukeboxPlayableComponent player = target.getJukeboxPlayable();
+    player.setSong(ModelChecks.resolve(RegistryKey.JUKEBOX_SONG, song));
+    if (showInTooltip != null && !ItemComponentAccess.supportsTooltip()) {
+      player.setShowInTooltip(showInTooltip);
     }
-
-    @Override
-    public void validate(ValidationContext context) {
-        context.checkOnOwner(() -> ModelChecks.registered(context, "song", RegistryKey.JUKEBOX_SONG, song));
-    }
-
-    @Nullable Boolean show() {
-        return showInTooltip;
-    }
-
-    void apply(ItemMeta target) {
-        JukeboxPlayableComponent player = target.getJukeboxPlayable();
-        player.setSong(ModelChecks.resolve(RegistryKey.JUKEBOX_SONG, song));
-        if (showInTooltip != null && !ItemComponentAccess.supportsTooltip()) {
-            player.setShowInTooltip(showInTooltip);
-        }
-        target.setJukeboxPlayable(player);
-    }
+    target.setJukeboxPlayable(player);
+  }
 }
