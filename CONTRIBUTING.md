@@ -7,11 +7,55 @@
 - Keep pull requests focused. Link the related issue if there is one, explain what changed and why, and describe how you verified the change.
 - For code changes, run the relevant checks and add tests for new behavior or bug fixes when appropriate. Update any documentation affected by the change.
 
+## Build and test Ghe
+
+Run the Gradle Wrapper from the repository root. On Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`. Use JDK 25 to build both projects and run either test server. Both builds target Java 21.
+
+| Task | Command |
+| --- | --- |
+| Build Ghe and run checks | `./gradlew build` |
+| Run tests and generate coverage | `./gradlew test` |
+| Check formatting | `./gradlew spotlessCheck` |
+| Apply formatting | `./gradlew spotlessApply` |
+| Rebuild from scratch | `./gradlew clean build` |
+| Install Ghe in Maven Local for another plugin | `./gradlew publishToMavenLocal` |
+
+## Build and run Warps
+
+[Warps](examples/warps) is an independent Gradle build. Publish Ghe to `build/repo` before the first run and after changing Ghe or cleaning the root build. This local step does not upload anything to GitHub.
+
+```sh
+./gradlew publishAllPublicationsToLocalTestRepository
+./gradlew -p examples/warps build shadowJar
+```
+
+The installable plugin is `examples/warps/build/libs/warps-0.1.0-SNAPSHOT-all.jar`. To run just the example tests, use `./gradlew -p examples/warps test`.
+
+For a quick in-game test, pick one server. Each task builds and loads the shaded Warps JAR automatically.
+
+| Paper | Command | Server directory |
+| --- | --- | --- |
+| 1.21.4 | `./gradlew -p examples/warps runServer` | `examples/warps/run-1.21.4/` |
+| 26.3 build 277 | `./gradlew -p examples/warps runPaper26` | `examples/warps/run-26.3/` |
+
+1. On first launch, review the Minecraft EULA linked in the server's `eula.txt`. If you agree, set `eula=true` and rerun the command.
+2. Connect with the matching Minecraft client to `localhost` using the port in `server.properties`.
+3. Open `/warps` to browse destinations. As an operator, create a warp, run `/warps reload` and check that the new destination persists.
+4. Enter `stop` in the server console before switching versions.
+
+See the [host guide](docs/usage.md#check-the-exact-compatibility-targets) for exact JDK 21 and 25 checks, or explore the [design and API references](DESIGN.md).
+
 ## Continuous integration
 
-[CI](.github/workflows/ci.yml) runs on pull requests, pushes to `main` and manual dispatches. It tests Ghe on Java 21, publishes to the runner's local Maven repository, builds Warps against that publication and checks the shaded JAR. See the [Warps guide](docs/usage.md#build-and-run-the-warps-example) for local builds and manual Paper runtime checks.
+[CI](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, pushes of `v*` tags and manual dispatches. It tests Ghe on Java 21, publishes to `build/repo`, builds Warps against that publication and checks the shaded JAR. See the [Warps guide](docs/usage.md#build-and-run-the-warps-example) for local builds and manual Paper runtime checks.
 
 Both builds read Config from GitHub Packages. Maintainers should grant this repository read access under **Manage Actions access** for the Config package and its parent POM if needed. The workflow uses the built-in `GITHUB_TOKEN`.
+
+## Publish a release
+
+Push a tag matching `v` followed by the value in [VERSION](VERSION). For example, `v0.1.0-SNAPSHOT` publishes Ghe `0.1.0-SNAPSHOT` to GitHub Packages and attaches `warps-0.1.0-SNAPSHOT-all.jar` to a GitHub prerelease. Release candidates such as `v0.1.0-rc.1` also create prereleases. Use an unqualified tag such as `v0.1.0` for a stable release.
+
+CI tests both builds before publishing. If only the release job fails, rerun the failed job to reuse the existing package and plugin build.
 
 ## Optional Minecraft client setup
 
