@@ -5,10 +5,8 @@ import static com.google.common.base.Preconditions.*;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession.Address;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -19,8 +17,8 @@ final class Pages {
   private final MenuSession<?> owner;
   private final String id;
   private final Region source;
-  private final List<Integer> slots = new ArrayList<>();
-  private final Map<Integer, Address> known = new HashMap<>();
+  private final int[] offsets;
+  private final int capacity;
   private List<Region.Entry> all = List.of();
   private List<Position> visible = List.of();
   private Predicate<Region.Entry> filter = entry -> true;
@@ -36,14 +34,18 @@ final class Pages {
     this.owner = owner;
     this.id = id;
     this.source = source;
-    for (int slot = 0; slot < owner.menu.layout.length(); slot++) {
+    offsets = new int[owner.menu.layout.length()];
+    java.util.Arrays.fill(offsets, -1);
+    int size = 0;
+    for (int slot = 0; slot < offsets.length; slot++) {
       Menu.Cell cell = owner.cell(slot);
-      if (cell != null && id.equals(cell.region())) slots.add(slot);
+      if (cell != null && id.equals(cell.region())) offsets[slot] = size++;
     }
+    capacity = size;
   }
 
   Position at(int slot) {
-    int index = slots.indexOf(slot);
+    int index = offsets[slot];
     return index < 0 || index >= visible.size() ? null : visible.get(index);
   }
 
@@ -106,7 +108,6 @@ final class Pages {
       checkArgument(addresses.add(address), "Duplicate region key %s", entry.key());
       if (predicate.test(entry)) matches.add(new Position(address, entry));
     }
-    int capacity = slots.size();
     int selected = Math.min(page, Math.max(0, matches.size() - 1) / capacity);
     int start = selected * capacity;
     int end = Math.min(matches.size(), start + capacity);
@@ -117,7 +118,7 @@ final class Pages {
     next = end < matches.size();
     ready = true;
     if (authoritative) owner.removeMissing(id, addresses);
-    owner.render();
+    owner.renderRegion(id);
   }
 
   void remove(Address address) {
@@ -129,11 +130,17 @@ final class Pages {
     checkState(source.lazy != null, "Use edit for eager content");
     checkState(owner.active(), "Expected active menu for lazy removal");
     stop();
-    known.clear();
-    visible = List.of();
-    ready = false;
+    // Leave a hole so surviving positional entries keep their absolute indices.
+    List<Position> remaining = new ArrayList<>(visible);
+    remaining.replaceAll(
+        position -> position != null && position.address().equals(address) ? null : position);
+    visible = remaining;
+    long removal = revision;
     owner.remove(address);
-    load(page);
+    if (owner.active() && revision == removal) {
+      owner.renderRegion(id);
+      if (owner.active() && revision == removal) load(page);
+    }
   }
 
   void turn(boolean forward) {
@@ -155,6 +162,7 @@ final class Pages {
 
   private void load(int requested) {
     stop();
+    owner.invalidateClicks();
     long request = revision;
     long count = owner.openCount();
     frame = 0;
@@ -168,7 +176,7 @@ final class Pages {
                   task -> {
                     if (owner.active(count) && revision == request) {
                       try {
-                        owner.controls(id, source.loading.apply(++frame));
+                        owner.controls(id, owner.loading(source.loading, ++frame));
                       } catch (RuntimeException failure) {
                         fail(request, failure);
                       }
@@ -191,9 +199,8 @@ final class Pages {
                   null,
                   source.timeout);
       checkState(timeout != null, "Viewer retired");
-      owner.controls(id, source.loading.apply(frame));
-      Region.Request query =
-          new Region.Request(owner.player().getUniqueId(), requested, slots.size());
+      owner.controls(id, owner.loading(source.loading, frame));
+      Region.Request query = new Region.Request(owner.player().getUniqueId(), requested, capacity);
       source
           .lazy
           .apply(query)
@@ -219,34 +226,29 @@ final class Pages {
   }
 
   private void accept(int requested, Region.Page result) {
-    int capacity = slots.size();
     checkArgument(result.entries().size() <= capacity, "Too many entries for %s", id);
     int start = Math.multiplyExact(requested, capacity);
-    Map<Integer, Address> updated = new HashMap<>(known);
-    for (int i = 0; i < capacity; i++) updated.remove(start + i);
-    Set<Address> addresses = new HashSet<>(updated.values());
+    // Other pages may belong to older provider snapshots.
+    Set<Address> addresses = new HashSet<>();
     List<Position> entries = new ArrayList<>();
     for (Region.Entry entry : result.entries()) {
       int index = Math.addExact(start, entries.size());
       Address address = identity(entry, index);
       checkArgument(addresses.add(address), "Duplicate key %s in %s", entry.key(), id);
-      updated.put(index, address);
       entries.add(new Position(address, entry));
     }
     stop();
-    known.clear();
-    known.putAll(updated);
     page = requested;
     visible = List.copyOf(entries);
     next = result.hasNext();
     ready = true;
-    owner.render();
+    owner.renderRegion(id);
   }
 
   private void fail(long request, Throwable failure) {
     if (revision != request) return;
     stop();
-    owner.render();
+    owner.renderRegion(id);
     owner.menu.failure.accept(failure);
   }
 }

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.bukkit.event.inventory.ClickType;
@@ -92,6 +93,8 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
   private final Map<Address, ItemStack> contents = new HashMap<>();
   private final Map<Address, ItemStack> backgrounds = new HashMap<>();
   private Inventory inventory;
+  private boolean initializing;
+  private boolean rendering;
   private boolean disposed;
   private boolean attached;
   private long mapping;
@@ -129,13 +132,18 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
     checkState(!disposed && !attached, "Session already open or closed");
     if (timeoutTicks > 0) scheduleTimeout(timeoutTicks);
     inventory = plugin().getServer().createInventory(this, menu.layout.length(), menu.title);
-    for (Pages region : pages.values()) {
-      region.open();
+    initializing = true;
+    try {
+      for (Pages region : pages.values()) {
+        region.open();
+        if (!active()) return;
+      }
+      if (openCount() == 1) menu.initialize.accept(this);
       if (!active()) return;
+    } finally {
+      initializing = false;
     }
-    if (openCount() == 1) menu.initialize.accept(this);
-    if (!active()) return;
-    render();
+    render(null, null);
     if (!active()) return;
     attached = true;
     InventoryView view = player().openInventory(inventory);
@@ -175,15 +183,18 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
   }
 
   public void refresh(String id) {
+    checkMutable();
     region(id).refresh();
   }
 
   public void filter(String id, Predicate<Region.Entry> filter) {
+    checkMutable();
     region(id).filter(filter);
   }
 
   /** Changes a private copy and validates it before replacing eager contents. @since 0.1.0 */
   public void edit(String id, Consumer<List<Region.Entry>> change) {
+    checkMutable();
     region(id).edit(checkNotNull(change)::accept);
   }
 
@@ -209,6 +220,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
    * @since 0.1.0
    */
   public void removeEntry(Address address) {
+    checkMutable();
     checkNotNull(address, "address");
     checkArgument(!(address instanceof Address.Fixed), "Fixed slots have no region");
     Pages target = pages.get(address.region());
@@ -226,6 +238,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
    * @since 0.1.0
    */
   public boolean update(Address address, ItemStack expected, ItemStack replacement) {
+    checkMutable();
     checkState(!disposed, "Closed menu");
     checkArgument(
         !empty(expected)
@@ -236,18 +249,20 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
         "Expected same material and quantity");
     if (!expected.equals(contents.get(checkNotNull(address)))) return false;
     contents.put(address, replacement.clone());
-    render();
+    render(address, null);
     return true;
   }
 
   public @Nullable ItemStack collect(Address address) {
+    checkMutable();
     checkState(!disposed, "Closed menu");
     ItemStack taken = contents.remove(checkNotNull(address));
-    render();
+    render(address, null);
     return taken;
   }
 
   public void deposit(int slot, ItemStack item) {
+    checkMutable();
     Address address = checkNotNull(address(slot), "No logical slot");
     checkState(
         !disposed && !frozen(slot) && cell(slot) != null && cell(slot).rules() != null,
@@ -258,14 +273,15 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
         "Invalid amount");
     checkState(!contents.containsKey(address), "Collect existing item before replacing it");
     contents.put(address, item.clone());
-    render();
+    render(address, null);
   }
 
   public void background(Address address, @Nullable ItemStack icon) {
+    checkMutable();
     checkState(!disposed, "Closed menu");
     if (empty(icon)) backgrounds.remove(checkNotNull(address));
     else backgrounds.put(checkNotNull(address), icon.clone());
-    render();
+    render(address, null);
   }
 
   private static boolean empty(ItemStack item) {
@@ -292,21 +308,57 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
     }
   }
 
-  void render() {
-    if (disposed || inventory == null || !active()) return;
+  private void checkMutable() {
+    checkState(!rendering, "Menu renderers must not mutate the menu");
+  }
+
+  ItemStack loading(IntFunction<ItemStack> renderer, int frame) {
+    checkMutable();
+    rendering = true;
+    try {
+      return renderer.apply(frame);
+    } finally {
+      rendering = false;
+    }
+  }
+
+  void invalidateClicks() {
     mapping++;
-    for (int slot = 0; slot < inventory.getSize(); slot++) {
-      Menu.Cell cell = cell(slot);
-      if (cell == null || Menu.navigation(cell.action()) && frozen(slot)) continue;
-      Address address = address(slot);
-      ItemStack display = contents.get(address);
-      if (display == null) display = backgrounds.get(address);
-      if (display == null) {
+  }
+
+  void renderRegion(String id) {
+    render(null, id);
+  }
+
+  private void render(@Nullable Address changed, @Nullable String region) {
+    if (initializing || disposed || inventory == null || !active()) return;
+    checkMutable();
+    invalidateClicks();
+    rendering = true;
+    try {
+      for (int slot = 0; slot < inventory.getSize(); slot++) {
+        Menu.Cell cell = cell(slot);
+        if (cell == null) continue;
+        boolean control = Menu.navigation(cell.action());
+        if (region != null && !region.equals(control ? target(cell) : cell.region())) continue;
+        if (control && frozen(slot)) continue;
         Pages.Position position = position(slot);
-        display = (position == null ? cell.icon() : position.entry().icon()).apply(player());
-        if (!active()) return;
+        Address address =
+            cell.region() == null
+                ? new Address.Fixed(slot)
+                : position == null ? null : position.address();
+        if (changed != null && !changed.equals(address)) continue;
+        ItemStack display = contents.get(address);
+        if (display == null) display = backgrounds.get(address);
+        if (display == null) {
+          display = (position == null ? cell.icon() : position.entry().icon()).apply(player());
+          if (!active()) return;
+        }
+        inventory.setItem(slot, copy(display));
+        if (changed != null) return;
       }
-      inventory.setItem(slot, copy(display));
+    } finally {
+      rendering = false;
     }
   }
 
@@ -351,15 +403,15 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
     long version = mapping;
     Menu.Decision<O> decision =
         menu.slots.containsKey(slot) ? menu.slots.get(slot).apply(click) : Menu.Decision.pass();
-    if (!active()) return;
     if (decision.kind() == Menu.Decision.Kind.PASS
+        && currentClick(version, slot)
         && action != null
         && menu.actions.containsKey(action)) {
       decision = menu.actions.get(action).apply(click);
-      if (!active()) return;
     }
-    if (decision.kind() == Menu.Decision.Kind.PASS) decision = menu.handler.apply(click);
-    if (!attached || !active() || version != mapping || frozen(slot)) return;
+    if (decision.kind() == Menu.Decision.Kind.PASS && currentClick(version, slot))
+      decision = menu.handler.apply(click);
+    if (!attached || !active()) return;
     switch (decision.kind()) {
       case STAY -> {
         return;
@@ -369,6 +421,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
         return;
       }
       case PASS -> {
+        if (!currentClick(version, slot)) return;
         if (target != null) {
           region(target).turn(action.equals("ghe:next-page"));
           return;
@@ -382,12 +435,18 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
           return;
         }
       }
-      case TRANSFER -> {}
+      case TRANSFER -> {
+        if (!currentClick(version, slot)) return;
+      }
     }
     if (cell != null && cell.rules() != null) {
       if (fromPlayer) insert(event, address, cell.rules());
       else transfer(event, address, cell.rules());
     }
+  }
+
+  private boolean currentClick(long version, int slot) {
+    return attached && active() && version == mapping && !frozen(slot);
   }
 
   private boolean approve(Address address, Menu.Rules rules, boolean placing, ItemStack stack) {
@@ -405,7 +464,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
   private void commit(Address address, ItemStack item, boolean placing, ItemStack moved) {
     if (empty(item)) contents.remove(address);
     else contents.put(address, item.clone());
-    render();
+    render(address, null);
     menu.after.accept(new Menu.Movement(player(), address, placing, moved.clone()));
   }
 
@@ -423,7 +482,11 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
       int amount =
           Math.min(source.getAmount(), Math.min(source.getMaxStackSize(), rules.limit()) - count);
       if (amount <= 0) continue;
-      if (!rules.place() || !rules.filter().test(source.asQuantity(amount))) continue;
+      if (!rules.place()) continue;
+      long version = mapping;
+      boolean matches = rules.filter().test(source.asQuantity(amount));
+      if (!currentClick(version, slot) || !source.equals(event.getCurrentItem())) return;
+      if (!matches) continue;
       handle(event, slot, true);
       return;
     }
@@ -462,7 +525,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
       if (stored == null) return;
       int amount = right ? (stored.getAmount() + 1) / 2 : stored.getAmount();
       ItemStack moved = stored.asQuantity(amount);
-      if (!approve(address, rules, false, moved)) return;
+      if (!approve(address, rules, false, moved) || !empty(event.getCursor())) return;
       event.getView().setCursor(moved);
       commit(
           address,
@@ -477,7 +540,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
               Math.min(cursor.getMaxStackSize(), rules.limit()) - count);
       if (amount <= 0) return;
       ItemStack moved = cursor.asQuantity(amount);
-      if (!approve(address, rules, true, moved)) return;
+      if (!approve(address, rules, true, moved) || !cursor.equals(event.getCursor())) return;
       event
           .getView()
           .setCursor(
@@ -485,7 +548,9 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
       commit(address, cursor.asQuantity(count + amount), true, moved);
     } else if (cursor.getAmount() <= Math.min(cursor.getMaxStackSize(), rules.limit())
         && approve(address, rules, false, stored)
-        && approve(address, rules, true, cursor)) {
+        && cursor.equals(event.getCursor())
+        && approve(address, rules, true, cursor)
+        && cursor.equals(event.getCursor())) {
       event.getView().setCursor(stored);
       commit(address, cursor, true, cursor);
       menu.after.accept(new Menu.Movement(player(), address, false, stored));
@@ -533,6 +598,16 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
       if (!accepted(menu.overflow, address, rest)) {
         player().getWorld().dropItem(player().getLocation(), rest);
       }
+    }
+  }
+
+  /** Transfer even hidden deposits to the death event before deferred cleanup. @since 0.1.0 */
+  @ApiStatus.Internal
+  public void dropDeposits(List<ItemStack> drops) {
+    checkNotNull(drops, "drops");
+    for (Address address : contents.keySet().stream().sorted().toList()) {
+      drops.add(contents.get(address).clone());
+      contents.remove(address);
     }
   }
 

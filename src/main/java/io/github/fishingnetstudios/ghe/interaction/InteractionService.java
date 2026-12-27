@@ -411,13 +411,19 @@ public final class InteractionService implements AutoCloseable, Listener {
     return current instanceof BookPromptSession active ? active : null;
   }
 
-  @EventHandler(priority = EventPriority.HIGH)
+  @EventHandler(priority = EventPriority.HIGHEST)
   public void death(PlayerDeathEvent event) {
+    if (event.isCancelled()) return;
     BookPromptSession active = bookOwner(event.getPlayer());
     if (active != null) event.getDrops().removeIf(active::issued);
-    // Ending the stack closes even a menu suspended beneath a prompt. MenuSession.close()
-    // returns retained items through normal inventory and overflow handling, outside the death
-    // drops.
+    // Paper clears the live inventory after this event. Transfer ownership before
+    // ending the queue, since cleanup can be deferred by a running callback.
+    PlayerQueue queue = queues.get(event.getPlayer().getUniqueId());
+    if (queue != null && !event.getKeepInventory()) {
+      for (Session<?> session : queue.stack) {
+        if (session instanceof MenuSession<?> menu) menu.dropDeposits(event.getDrops());
+      }
+    }
     end(event.getPlayer());
   }
 

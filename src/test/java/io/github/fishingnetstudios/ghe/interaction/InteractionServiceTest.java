@@ -29,7 +29,9 @@ import java.util.logging.Logger;
 import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Server;
+import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -440,6 +442,8 @@ class InteractionServiceTest {
                   case "getTopInventory" -> top;
                   case "getPlayer" -> player;
                   case "convertSlot" -> args[0];
+                  case "getCursor" -> cursor;
+                  case "setCursor" -> cursor = (ItemStack) args[0];
                   default -> null;
                 });
     return player;
@@ -574,6 +578,261 @@ class InteractionServiceTest {
     }
   }
 
+  private Menu.Builder<String> editable() {
+    return Menu.<String>builder(Component.empty(), "SS.......")
+        .cell(
+            'S',
+            new Menu.Cell(
+                p -> null,
+                null,
+                Metadata.EMPTY,
+                new Menu.Rules(true, true, 64, item -> true),
+                null,
+                null));
+  }
+
+  @Test
+  void deathTransfersActiveAndSuspendedDepositsOnce() {
+    try (InteractionService service = start()) {
+      Player player = menuViewer();
+      MenuSession<String> parent = editable().build().session();
+      MenuSession<String> child = editable().build().session();
+      service.open(player, (p, input) -> parent, "", ignored -> fail());
+      parent.deposit(0, new Stack(2));
+      parent.submit(Transition.push((p, input) -> child, "", true, result -> Transition.resume()));
+      tasks.remove().run();
+      child.deposit(0, new Stack(3));
+      List<ItemStack> drops = new ArrayList<>();
+      PlayerDeathEvent death =
+          new PlayerDeathEvent(
+              player, proxy(DamageSource.class, (n, a) -> null), drops, 0, Component.empty());
+      service.death(death);
+      assertNull(service.current(player));
+      assertEquals(List.of(new Stack(3), new Stack(2)), drops);
+      assertNull(parent.foreground(parent.address(0)));
+      assertNull(child.foreground(child.address(0)));
+    }
+  }
+
+  @Test
+  void keptInventoryUsesOrdinaryRecovery() {
+    try (InteractionService service = start()) {
+      Player player = menuViewer();
+      List<ItemStack> returned = new ArrayList<>();
+      storage =
+          proxy(
+              PlayerInventory.class,
+              (name, args) -> {
+                returned.add(((ItemStack[]) args[0])[0]);
+                return new HashMap<>();
+              });
+      MenuSession<String> session = editable().build().session();
+      service.open(player, (p, input) -> session, "", ignored -> fail());
+      session.deposit(0, new Stack(3));
+      PlayerDeathEvent death =
+          new PlayerDeathEvent(
+              player,
+              proxy(DamageSource.class, (n, a) -> null),
+              new ArrayList<>(),
+              0,
+              Component.empty());
+      death.setCancelled(true);
+      service.death(death);
+      assertTrue(session.active());
+      assertTrue(returned.isEmpty());
+      assertTrue(death.getDrops().isEmpty());
+      death.setCancelled(false);
+      death.setKeepInventory(true);
+      service.death(death);
+      assertTrue(death.getDrops().isEmpty());
+      assertEquals(List.of(new Stack(3)), returned);
+    }
+  }
+
+  @Test
+  void changedCursorAbortsPlacementWithdrawalAndSwap() {
+    try (InteractionService service = start()) {
+      Player player = menuViewer();
+      MenuSession<String> session =
+          editable()
+              .transactions(
+                  move -> {
+                    cursor = new Stack(7);
+                    return true;
+                  },
+                  move -> fail(),
+                  move -> fail())
+              .build()
+              .session();
+      service.open(player, (p, input) -> session, "", ignored -> fail());
+      cursor = new Stack(2);
+      click(service, 0);
+      assertNull(session.foreground(session.address(0)));
+      assertEquals(new Stack(7), cursor);
+      session.deposit(0, new Stack(4));
+      cursor = null;
+      click(service, 0);
+      assertEquals(new Stack(7), cursor);
+      assertEquals(new Stack(4), session.foreground(session.address(0)));
+      cursor = new Stack(2, true);
+      click(service, 0);
+      assertEquals(new Stack(7), cursor);
+      assertEquals(new Stack(4), session.collect(session.address(0)));
+    }
+  }
+
+  @Test
+  void stalePassStopsDispatchButExplicitCompletionSurvivesRendering() {
+    try (InteractionService service = start()) {
+      Player player = menuViewer();
+      List<InvocationResult<String>> results = new ArrayList<>();
+      MenuSession<String> session =
+          editable()
+              .slot(
+                  1,
+                  click -> {
+                    click.session().background(click.address(), new Stack(1));
+                    return Menu.Decision.pass();
+                  })
+              .slot(
+                  0,
+                  click -> {
+                    assertEquals(new Stack(4), click.session().collect(click.address()));
+                    click.session().background(new Address.Fixed(1), new Stack(2));
+                    return Menu.Decision.go(Transition.complete("claimed"));
+                  })
+              .onClick(click -> fail())
+              .build()
+              .session();
+      service.open(player, (p, input) -> session, "", results::add);
+      session.deposit(0, new Stack(4));
+      click(service, 1);
+      click(service, 0);
+      tasks.remove().run();
+      assertEquals(List.of(new InvocationResult.Success<>("claimed")), results);
+    }
+  }
+
+  @Test
+  void lazyKeysMoveAcrossPagesAndFailedRemovalPreservesSurvivorsAndNavigation() {
+    try (InteractionService service = start()) {
+      Player player = menuViewer();
+      List<CompletableFuture<Region.Page>> requests = new ArrayList<>();
+      List<Throwable> failures = new ArrayList<>();
+      Region source =
+          Region.lazy(
+                  true,
+                  100,
+                  query -> {
+                    CompletableFuture<Region.Page> result = new CompletableFuture<>();
+                    requests.add(result);
+                    return result;
+                  })
+              .loadingItem(frame -> new Stack(7));
+      Region.Entry a = new Region.Entry("a", p -> new Stack(1), Metadata.EMPTY);
+      Region.Entry b = new Region.Entry("b", p -> new Stack(2), Metadata.EMPTY);
+      Region.Entry c = new Region.Entry("c", p -> new Stack(3), Metadata.EMPTY);
+      MenuSession<String> session =
+          Menu.<String>builder(Component.empty(), "CCNP.....")
+              .cell(
+                  'C',
+                  new Menu.Cell(
+                      p -> null,
+                      null,
+                      Metadata.EMPTY,
+                      new Menu.Rules(true, true, 64, item -> true),
+                      "pets:list",
+                      null))
+              .button('N', new Stack(1), "ghe:next-page")
+              .button('P', new Stack(1), "ghe:previous-page")
+              .region("pets:list", source)
+              .onFailure(failures::add)
+              .transactions(
+                  move -> {
+                    ((MenuSession<?>) service.current(player)).refresh("pets:list");
+                    return true;
+                  },
+                  move -> fail(),
+                  move -> fail())
+              .build()
+              .session();
+      service.open(player, (p, input) -> session, "", ignored -> fail());
+      requests.getLast().complete(new Region.Page(List.of(a, b), true));
+      tasks.remove().run();
+      session.deposit(1, new Stack(6));
+      click(service, 2);
+      requests.getLast().complete(new Region.Page(List.of(c), false));
+      tasks.remove().run();
+      session.refresh("pets:list");
+      requests.getLast().complete(new Region.Page(List.of(b, c), false));
+      tasks.remove().run();
+      assertTrue(failures.isEmpty());
+      assertEquals(new Stack(6), displayed[0]);
+      click(service, 0);
+      assertNull(cursor);
+      requests.getLast().complete(new Region.Page(List.of(b, b), false));
+      tasks.remove().run();
+      assertInstanceOf(IllegalArgumentException.class, failures.getFirst());
+      session.removeEntry("pets:list", "c");
+      requests.getLast().completeExceptionally(new IllegalStateException());
+      tasks.remove().run();
+      assertEquals(2, failures.size());
+      assertNull(session.address(1));
+      assertNull(displayed[1]);
+      assertEquals(new Stack(6), session.collect(session.address(0)));
+      click(service, 3);
+      requests.getLast().complete(new Region.Page(List.of(a), true));
+      tasks.remove().run();
+      assertEquals(0, session.page("pets:list"));
+    }
+  }
+
+  @Test
+  void openingBatchesRenderingAndRenderersCannotReenter() {
+    try (InteractionService service = start()) {
+      Player player = menuViewer();
+      List<String> renders = new ArrayList<>();
+      Region.Entry entry =
+          new Region.Entry(
+              "a",
+              p -> {
+                renders.add("entry");
+                MenuSession<?> menu = (MenuSession<?>) service.current(player);
+                assertThrows(
+                    IllegalStateException.class,
+                    () -> menu.background(new Address.Fixed(1), new Stack(9)));
+                return new Stack(1);
+              },
+              Metadata.EMPTY);
+      MenuSession<String> session =
+          Menu.<String>builder(Component.empty(), "CS.......")
+              .cell('C', new Menu.Cell(p -> null, null, Metadata.EMPTY, null, "pets:list", null))
+              .cell(
+                  'S',
+                  new Menu.Cell(
+                      p -> {
+                        renders.add("fixed");
+                        return new Stack(2);
+                      },
+                      null,
+                      Metadata.EMPTY,
+                      null,
+                      null,
+                      null))
+              .region("pets:list", Region.eager(true, p -> List.of(entry)))
+              .onOpen(menu -> menu.filter("pets:list", item -> true))
+              .build()
+              .session();
+      service.open(player, (p, input) -> session, "", ignored -> fail());
+      assertEquals(List.of("entry", "fixed"), renders);
+      session.background(session.address(1), new Stack(3));
+      assertEquals(new Stack(3), displayed[1]);
+      assertEquals(2, renders.size());
+      session.refresh("pets:list");
+      assertEquals(List.of("entry", "fixed", "entry"), renders);
+    }
+  }
+
   private void click(InteractionService service, int slot) {
     InventoryClickEvent event =
         new InventoryClickEvent(
@@ -589,7 +848,14 @@ class InteractionServiceTest {
   private static final class Stack extends ItemStack {
     private final int count;
 
+    private final boolean alternate;
+
     Stack(int count) {
+      this(count, false);
+    }
+
+    Stack(int count, boolean alternate) {
+      this.alternate = alternate;
       this.count = count;
     }
 
@@ -610,17 +876,27 @@ class InteractionServiceTest {
 
     @Override
     public Stack clone() {
-      return new Stack(count);
+      return new Stack(count, alternate);
     }
 
     @Override
     public Stack asQuantity(int amount) {
-      return new Stack(amount);
+      return new Stack(amount, alternate);
     }
 
     @Override
     public boolean isSimilar(ItemStack other) {
-      return other instanceof Stack;
+      return other instanceof Stack stack && alternate == stack.alternate;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof Stack stack && count == stack.count && isSimilar(stack);
+    }
+
+    @Override
+    public int hashCode() {
+      return 31 * count + Boolean.hashCode(alternate);
     }
   }
 

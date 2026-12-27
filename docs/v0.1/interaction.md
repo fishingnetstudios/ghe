@@ -429,6 +429,8 @@ Ghe resolves the physical slot and logical address before dispatch. The host can
 
 Missing handlers pass. The first explicit decision wins. Place mandatory checks in the handler performing the operation because a more specific handler can skip `onClick`.
 
+A handler can collect a reward or change a background and still return `go(transition)`. Ghe honors that decision while the same menu is active and attached. A redraw or the start of a lazy load invalidates the original click for subsequent handlers, built-ins and transfers. Return `stay()` when the handler has already performed the operation.
+
 | Return value | Effect |
 | --- | --- |
 | `Menu.Decision.pass()` | Continue dispatch. |
@@ -460,12 +462,15 @@ Omit `editable` to protect a slot. An editable slot allows placement and withdra
 
 Use `transactions(before, after, blocked)` to veto proposed movement, observe committed amounts and handle rejected checks. Left and right clicks support placement, withdrawal and swaps. Shift-click from the player inventory targets one eligible slot per click. Ghe blocks drags touching the top inventory, double-click collection and hotbar swaps into menu slots. A click handler can still decide how to respond to those click types.
 
+Treat filters and `before` as checks. Ghe compares the live cursor with a copy taken before approval for placement, withdrawal and swaps. Shift-click insertion checks the source stack instead. If the stack changes, the menu redraws or a lazy load starts during approval, Ghe abandons the transfer without calling `after`. It leaves the callback's own changes intact.
+
 Recovery includes hidden deposits. Register `recovery(removed, overflow)` to handle permanently removed logical slots and excess stacks. Return true only when the host accepts the entire stack supplied to that callback.
 
 Closing a menu, suspending it without retention and removing several missing entries in one update all process deposits in [natural address order](#86-logical-slots-and-independent-regions). If only one slot is free and two unstackable items need it, the item from fixed slot 2 gets the space before the one from fixed slot 10. This order applies within each menu.
 
 - Removing an occupied entry offers the stack to `removed` first. Returning false starts normal recovery.
 - Normal recovery puts as much as possible in the player's inventory. If 12 of 16 diamonds fit, `overflow` receives four. Ghe drops unclaimed excess at the player.
+- On death, Ghe checks the event at `HIGHEST` priority. It skips already cancelled deaths. When the player keeps their inventory, normal recovery applies. Otherwise Ghe adds all deposits, including those in suspended menus, to the death drops before ending the stack. These stacks bypass `removed` and `overflow`. Plugins that change death drops afterward also control those items.
 
 > [!CAUTION]
 > If a recovery handler throws, it may already have delivered the items. Ghe logs the uncertain delivery and skips automatic retry. Check what the player received before issuing a replacement.
@@ -524,6 +529,10 @@ An unused position on a partial page has no logical address and accepts no depos
 
 Call `session.refresh(id)` to fetch the current data again. A lazy provider should return promptly, do blocking work on detached data and leave item creation to the entry renderer on the main thread.
 
+For a keyed lazy region, the provider must keep keys unique across the dataset. Ghe rejects duplicates within one response. Earlier pages can represent an older sort order, so a key can move to another page and keep its deposit. Never reuse a key for a different entry before reporting its removal.
+
+Ghe batches the initial render until after `onOpen`. A foreground or background change redraws the affected visible address. A region refresh redraws that region and its controls. Keep icon and loading frame renderers free of side effects. Editing the menu from a renderer throws `IllegalStateException`. Refresh a region explicitly when its icons depend on changes elsewhere.
+
 When the provider permanently removes a lazy entry, call one of these forms on the active session. Ghe recovers any deposit at that address and reloads the current page.
 
 ```java
@@ -537,6 +546,8 @@ Migrate positional calls from decimal strings to integers. A fixed address, unkn
 While loading, the previous page stays visible. Ghe freezes that region's content and controls, including editable slots. Its navigation buttons cycle through colored glass together. Other regions stay usable. Customize the animation in Java with `Region.loadingItem(frame -> ...)`.
 
 On success, the current request installs the page and restores the controls. On failure or timeout, Ghe calls the menu's `onFailure` handler and restores the previous page. An initial failure leaves only the configured backgrounds with no deposit targets. Refresh to retry. Late results cannot overwrite a newer request or reopen a closed inventory.
+
+Permanent removal takes effect before the reload. If that reload fails, the removed position stays empty. The other entries keep their addresses and the previous navigation options remain available. A later successful load can fill the gap.
 
 ## 9. Stack ownership and interference
 
