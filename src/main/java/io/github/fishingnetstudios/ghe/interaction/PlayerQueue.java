@@ -10,6 +10,7 @@ final class PlayerQueue {
 
   final Player player;
   final UUID id;
+  final MenuViews views;
   final ArrayDeque<Session<?>> stack = new ArrayDeque<>();
   private final ArrayDeque<Operation> pending = new ArrayDeque<>();
   private final InteractionService service;
@@ -20,6 +21,7 @@ final class PlayerQueue {
   PlayerQueue(InteractionService service, Player player) {
     this.service = service;
     this.player = player;
+    this.views = new MenuViews(player);
     this.id = player.getUniqueId();
   }
 

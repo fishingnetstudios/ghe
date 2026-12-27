@@ -22,6 +22,8 @@ Menu<String> editor = Menu.<String>builder(Component.text("Warps"), "..D...D..")
 interactions.open(player, editor.flow(), player.getUniqueId(), result -> handle(player, result));
 ```
 
+For a change within one screen, update the affected background or region and return `Menu.Decision.stay()`. Warps uses `session.refreshFromStart("warps:entries")` for a new lazy query and `refresh` to retry the current page. Use a nested menu for a separate choice. Bind Back to `ghe:close` and return `Transition.resume()` from the parent continuation. This lets Ghe switch inventories directly. Escape closes the screen on the client, so the pointer may recenter when the parent returns.
+
 For a Config 2 host, replace the builder and button with `selection.<String>builder()` from `MenuConfig`. Bind host behaviors in Java. The menu and each symbol can have independent typed metadata using the same scalar and array fields as item persistent data. Use `click.metadata().get(key, String.class)` for an optional string. Only the host decides what a setting means. Bind actions and regions before calling `build()`. Slots run first, then matching actions, then the menu handler. Only `pass()` continues dispatch. `stay()` vetoes movement and navigation. `transfer()` still enforces the slot rules. Built-ins are `ghe:close`, `ghe:interrupt`, `ghe:previous-page` and `ghe:next-page`. Recheck permissions at the point of use.
 
 ### Collect text

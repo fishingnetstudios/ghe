@@ -174,7 +174,10 @@ public final class WarpEditor implements Flow<String, Change> {
               "warps:here",
               c -> {
                 draft.here(player);
-                return go(Transition.replace(review()));
+                c.session()
+                    .background(
+                        c.address(), item(Material.COMPASS, text("here"), draft.destination()));
+                return Menu.Decision.stay();
               })
           .action("warps:cooldown", c -> go(cooldown()))
           .action("warps:discard", c -> go(finish(false)))

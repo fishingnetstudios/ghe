@@ -65,6 +65,17 @@ final class Pages {
     if (!ready) refresh();
   }
 
+  void refreshFromStart() {
+    checkState(source.lazy != null, "Expected a lazy region");
+    stop();
+    ready = false;
+    next = false;
+    page = 0;
+    visible = List.of();
+    owner.renderRegion(id);
+    if (owner.active()) load(0);
+  }
+
   void refresh() {
     if (source.lazy != null) {
       checkState(owner.active(), "Expected active menu for lazy refresh");

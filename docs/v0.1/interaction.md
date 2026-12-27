@@ -438,6 +438,10 @@ A handler can collect a reward or change a background and still return `go(trans
 | `Menu.Decision.transfer()` | Skip navigation and request movement under the slot rules. |
 | `Menu.Decision.go(transition)` | Submit the transition without moving items. |
 
+When one menu leads directly to another, Ghe keeps the outgoing inventory visible until the next one opens. Its controls are inert during the handoff. The incoming menu gets its own inventory, title and layout. The same rule applies when Back cancels a child and its parent resumes. Avoid calling `player.closeInventory()` before navigation. An explicit close takes the client out of inventory mode and can recenter the mouse pointer.
+
+Escape still cancels the current menu. The client has already closed the screen by the time Ghe receives that event. A resumed parent may therefore open with a centered pointer. Text prompts and waiting steps also leave inventory mode. The mouse pointer position is separate from the item stack carried on the cursor. Editable slots keep their existing transfer and recovery rules.
+
 `ghe:close` cancels the current step. `ghe:interrupt` returns an interruption. `ghe:previous-page` and `ghe:next-page` navigate a region. A host handler can intercept a built-in, for example by returning `stay()` while a purchase is pending.
 
 ### 8.4 Background, foreground and ownership
@@ -527,7 +531,7 @@ An unused position on a partial page has no logical address and accepts no depos
 | `Region.eager(keyed, provider)` | Return the viewer's complete collection. Use `session.edit` for incremental changes and `session.filter` to change visibility. |
 | `Region.lazy(keyed, timeoutTicks, provider)` | Return a `CompletionStage<Region.Page>` for the request's viewer UUID, zero-based page and capacity. Supply entries and `hasNext`. Signal permanent removal explicitly with `session.removeEntry`. |
 
-Call `session.refresh(id)` to fetch the current data again. A lazy provider should return promptly, do blocking work on detached data and leave item creation to the entry renderer on the main thread.
+Call `session.refresh(id)` to fetch the current page again. When a lazy query changes, call `session.refreshFromStart(id)` to discard the old mapping and request page zero. A suspended menu waits until it resumes to issue the request. Late responses from earlier queries are ignored and a failed new query leaves the region empty. Hidden deposits remain owned. A lazy provider should return promptly, do blocking work on detached data and leave item creation to the entry renderer on the main thread.
 
 For a keyed lazy region, the provider must keep keys unique across the dataset. Ghe rejects duplicates within one response. Earlier pages can represent an older sort order, so a key can move to another page and keep its deposit. Never reuse a key for a different entry before reporting its removal.
 

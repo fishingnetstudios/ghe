@@ -146,8 +146,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
     render(null, null);
     if (!active()) return;
     attached = true;
-    InventoryView view = player().openInventory(inventory);
-    if (view == null || !owns(service(), player().getOpenInventory())) {
+    if (!service().showMenu(this)) {
       attached = false;
       submit(Transition.interrupt(InterruptionReason.OPEN_REJECTED));
     }
@@ -180,6 +179,20 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
 
   public int page(String id) {
     return region(id).index();
+  }
+
+  /**
+   * Discard the visible lazy page after changing its query and request page zero.
+   * Call on the viewer's owner, for example {@code session.refreshFromStart("warps:sounds")}.
+   * Suspended menus defer the request until resumed. Deposits remain owned even if the new
+   * result is empty or fails.
+   *
+   * @throws IllegalStateException for eager regions
+   * @since 0.1.0
+   */
+  public void refreshFromStart(String id) {
+    checkMutable();
+    region(id).refreshFromStart();
   }
 
   public void refresh(String id) {
@@ -622,10 +635,8 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
   @Override
   protected void suspend(boolean retain) {
     pages.values().forEach(Pages::stop);
-    if (attached) {
-      attached = false;
-      if (owns(service(), player().getOpenInventory())) player().closeInventory();
-    }
+    // The player queue keeps this view inert until the next menu replaces it or the flow exits.
+    attached = false;
     if (!retain) {
       for (Address address : contents.keySet().stream().sorted().toList()) {
         ItemStack stack = contents.remove(address);

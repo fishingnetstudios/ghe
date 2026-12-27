@@ -110,26 +110,27 @@ public final class Pickers {
 
     private Region source() {
       if (kind == Kind.SOUND) {
-        String query = search, group = category;
         List<String> keys = sounds;
         return Region.lazy(
             true,
             100,
-            request ->
-                CompletableFuture.supplyAsync(
-                    () -> {
-                      List<Region.Entry> entries =
-                          keys.stream()
-                              .filter(id -> matches(id, query, group))
-                              .skip((long) request.page() * request.capacity())
-                              .limit(request.capacity() + 1L)
-                              .map(this::entry)
-                              .toList();
-                      return new Region.Page(
-                          entries.subList(0, Math.min(entries.size(), request.capacity())),
-                          entries.size() > request.capacity());
-                    },
-                    worker));
+            request -> {
+              String query = search, group = category;
+              return CompletableFuture.supplyAsync(
+                  () -> {
+                    List<Region.Entry> entries =
+                        keys.stream()
+                            .filter(id -> matches(id, query, group))
+                            .skip((long) request.page() * request.capacity())
+                            .limit(request.capacity() + 1L)
+                            .map(this::entry)
+                            .toList();
+                    return new Region.Page(
+                        entries.subList(0, Math.min(entries.size(), request.capacity())),
+                        entries.size() > request.capacity());
+                  },
+                  worker);
+            });
       }
       return Region.eager(
           true,
@@ -171,8 +172,8 @@ public final class Pickers {
               .action(
                   "warps:clear",
                   click -> {
-                    category = "all";
-                    return go(filter(click.session(), ""));
+                    filter(click.session(), "", "all");
+                    return Menu.Decision.stay();
                   })
               .action(
                   "warps:search",
@@ -182,10 +183,12 @@ public final class Pickers {
                               inputs,
                               search,
                               true,
-                              result ->
-                                  result instanceof InvocationResult.Success<String>(String value)
-                                      ? filter(click.session(), value)
-                                      : Transition.resume())));
+                              result -> {
+                                if (result
+                                    instanceof InvocationResult.Success<String>(String value))
+                                  filter(click.session(), value, category);
+                                return Transition.resume();
+                              })));
       if (skip)
         menu.button('K', item(Material.FEATHER, text("skip")), "warps:skip")
             .action("warps:skip", click -> done(new Choice("", Map.of())));
@@ -237,19 +240,31 @@ public final class Pickers {
         menu.action(
             "warps:group",
             click -> {
-              category = click.metadata().get(CATEGORY, String.class);
-              return go(Transition.replace(open()));
+              filter(click.session(), search, click.metadata().get(CATEGORY, String.class));
+              return Menu.Decision.stay();
             });
       }
       return menu.build().session();
     }
 
-    private Transition<Choice> filter(MenuSession<Choice> menu, String value) {
-      search = value.strip().toLowerCase(Locale.ROOT);
-      if (kind == Kind.SOUND) return Transition.replace(open());
-      menu.filter(REGION, e -> false);
-      menu.filter(REGION, e -> e.key().contains(search));
-      return Transition.resume();
+    private void filter(MenuSession<Choice> menu, String value, String group) {
+      String query = value.strip().toLowerCase(Locale.ROOT);
+      if (search.equals(query) && category.equals(group)) return;
+      String previous = category;
+      category = group;
+      search = query;
+      // Re-evaluate the dynamic icons in the search and category rows.
+      menu.background(new Address.Fixed(47), null);
+      if (kind == Kind.SOUND) {
+        if (!previous.equals(group)) {
+          menu.background(new Address.Fixed(37 + GROUPS.indexOf(previous)), null);
+          menu.background(new Address.Fixed(37 + GROUPS.indexOf(group)), null);
+        }
+        menu.refreshFromStart(REGION);
+      } else {
+        menu.filter(REGION, e -> false);
+        menu.filter(REGION, e -> e.key().contains(query));
+      }
     }
 
     private Menu.Decision<Choice> select(Menu.Click<Choice> click) {

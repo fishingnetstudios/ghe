@@ -179,12 +179,28 @@ public final class InteractionService implements AutoCloseable, Listener {
 
   private void activate(PlayerQueue queue, Session<?> session) {
     try {
+      if (session instanceof TextPromptSession) queue.views.close();
+      if (queue.ending) return;
       session.activate();
+      // A synchronous routing step can submit the next menu immediately. A waiting
+      // non-menu session must never strand a suspended inventory on screen.
+      if (!(session instanceof MenuSession<?>) && session.state != Session.State.PENDING) {
+        queue.views.close();
+      }
     } catch (RuntimeException failure) {
       plugin.getLogger().log(Level.WARNING, "Failed to open interaction", failure);
       if (session.active()) session.submit(Transition.interrupt(InterruptionReason.OPEN_FAILED));
       else if (!queue.ending) queue.end();
     }
+  }
+
+  /** Present the current menu on its owner. Called only by MenuSession.
+   * @since 0.1.0
+   */
+  @org.jetbrains.annotations.ApiStatus.Internal
+  public boolean showMenu(MenuSession<?> menu) {
+    checkState(menu.service() == this && menu.active(), "Expected the active menu");
+    return queues.get(menu.player().getUniqueId()).views.show(menu);
   }
 
   void failed(PlayerQueue queue, RuntimeException failure) {
@@ -243,6 +259,7 @@ public final class InteractionService implements AutoCloseable, Listener {
             }
             case Finish<O>(InvocationResult<O> result) -> {
               pop(queue, session);
+              if (queue.stack.isEmpty()) queue.views.close();
               if (!queue.ending) session.completion.accept(result);
             }
             case Push<?, ?, O> push -> push(queue, session, count, push);
@@ -309,6 +326,7 @@ public final class InteractionService implements AutoCloseable, Listener {
         plugin.getLogger().log(Level.SEVERE, "Interaction cleanup failed for " + queue.id, failure);
       }
     }
+    queue.views.close();
   }
 
   public void invalidate() {
@@ -457,12 +475,15 @@ public final class InteractionService implements AutoCloseable, Listener {
         event.setCancelled(true);
       }
     }
-    if (event.getView().getTopInventory().getHolder(false) instanceof MenuSession<?> menu
-        && menu.owns(this, event.getView())) {
+    PlayerQueue queue = queues.get(event.getWhoClicked().getUniqueId());
+    if (queue != null && queue.views.owns(event.getView())) {
       boolean blocked = event.isCancelled();
       event.setCancelled(true);
       Session<?> session = current((Player) event.getWhoClicked());
-      if (!blocked && session != null && session.active() && session == menu) {
+      if (!blocked
+          && session instanceof MenuSession<?> menu
+          && menu.active()
+          && menu.owns(this, event.getView())) {
         guard(session, () -> menu.click(event), true);
       }
     }
@@ -470,8 +491,9 @@ public final class InteractionService implements AutoCloseable, Listener {
 
   @EventHandler(priority = EventPriority.HIGH)
   public void drag(InventoryDragEvent event) {
-    if (event.getView().getTopInventory().getHolder(false) instanceof MenuSession<?> menu
-        && menu.owns(this, event.getView())
+    PlayerQueue queue = queues.get(event.getWhoClicked().getUniqueId());
+    if (queue != null
+        && queue.views.owns(event.getView())
         && event.getRawSlots().stream()
             .anyMatch(slot -> slot < event.getView().getTopInventory().getSize())) {
       event.setCancelled(true);
@@ -480,10 +502,8 @@ public final class InteractionService implements AutoCloseable, Listener {
 
   @EventHandler
   public void onClose(InventoryCloseEvent event) {
-    if (event.getInventory().getHolder(false) instanceof MenuSession<?> menu
-        && menu.owns(this, event.getView())) {
-      menu.closed(event.getReason());
-    }
+    PlayerQueue queue = queues.get(event.getPlayer().getUniqueId());
+    if (queue != null) queue.views.closed(event);
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -491,8 +511,11 @@ public final class InteractionService implements AutoCloseable, Listener {
     if (event.getPlayer() instanceof Player player) {
       Session<?> current = current(player);
       if (current == null) return;
+      PlayerQueue queue = queues.get(player.getUniqueId());
+      if (queue.player != player || queue.views.expects(event.getView())) return;
       if (current instanceof TextPromptSession
-          || current instanceof MenuSession<?> menu && !menu.owns(this, event.getView())) {
+          || current instanceof MenuSession<?>
+          || queue.views.hasView()) {
         end(player);
       }
     }

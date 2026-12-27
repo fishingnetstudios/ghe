@@ -35,6 +35,8 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
@@ -51,6 +53,9 @@ class InteractionServiceTest {
   private boolean rejectScheduling;
   private boolean online = true;
   private int inventoryOpens;
+  private int inventoryCloses;
+  private InteractionService events;
+  private boolean rejectOpen;
   private int cancellations;
   private Inventory top;
   private InventoryView view;
@@ -95,7 +100,7 @@ class InteractionServiceTest {
                   case "getPluginManager" -> manager;
                   case "createInventory" -> {
                     Object holder = args[0];
-                    top =
+                    Inventory created =
                         proxy(
                             Inventory.class,
                             (name, values) ->
@@ -106,7 +111,7 @@ class InteractionServiceTest {
                                       displayed[(int) values[0]] = (ItemStack) values[1];
                                   default -> null;
                                 });
-                    yield top;
+                    yield created;
                   }
                   default -> null;
                 });
@@ -149,7 +154,23 @@ class InteractionServiceTest {
               case "getOpenInventory" -> view;
               case "openInventory" -> {
                 inventoryOpens++;
+                if (events != null && top != null)
+                  events.onClose(
+                      new InventoryCloseEvent(view, InventoryCloseEvent.Reason.OPEN_NEW));
+                if (rejectOpen) {
+                  rejectOpen = false;
+                  yield null;
+                }
+                top = (Inventory) args[0];
+                if (events != null) events.onOpen(new InventoryOpenEvent(view));
                 yield view;
+              }
+              case "closeInventory" -> {
+                inventoryCloses++;
+                if (events != null && top != null)
+                  events.onClose(new InventoryCloseEvent(view, InventoryCloseEvent.Reason.PLUGIN));
+                top = null;
+                yield null;
               }
               case "getInventory" -> storage;
               case "getUniqueId" -> id;
@@ -447,6 +468,165 @@ class InteractionServiceTest {
                   default -> null;
                 });
     return player;
+  }
+
+  @Test
+  void filterResetsLazyPageAndDiscardsOldResultsWithoutReopening() {
+    try (InteractionService service = start()) {
+      Player player = menuViewer();
+      List<Integer> pages = new ArrayList<>();
+      List<CompletableFuture<Region.Page>> loads = new ArrayList<>();
+      Region source =
+          Region.lazy(
+                  true,
+                  100,
+                  request -> {
+                    pages.add(request.page());
+                    loads.add(new CompletableFuture<>());
+                    return loads.getLast();
+                  })
+              .loadingItem(frame -> new Stack(7));
+      MenuSession<String> menu =
+          Menu.<String>builder(Component.empty(), "EN.......")
+              .cell('E', new Menu.Cell(p -> null, null, Metadata.EMPTY, null, "warps:sounds", null))
+              .button('N', new Stack(2), "ghe:next-page")
+              .region("warps:sounds", source)
+              .build()
+              .session();
+      service.open(player, (p, input) -> menu, "", ignored -> fail());
+      Region.Page page =
+          new Region.Page(
+              List.of(new Region.Entry("sound", p -> new Stack(4), Metadata.EMPTY)), true);
+      loads.getLast().complete(page);
+      tasks.remove().run();
+      click(service, 1);
+      loads.getLast().complete(page);
+      tasks.remove().run();
+      assertEquals(1, menu.page("warps:sounds"));
+      menu.refresh("warps:sounds");
+      menu.refreshFromStart("warps:sounds");
+      assertNull(menu.address(0));
+      loads.getLast().complete(new Region.Page(page.entries(), false));
+      tasks.remove().run();
+      assertEquals(0, menu.page("warps:sounds"));
+      assertNotNull(menu.address(0));
+      menu.refreshFromStart("warps:sounds");
+      loads.getLast().complete(new Region.Page(List.of(), false));
+      tasks.remove().run();
+      loads.get(2).complete(page);
+      tasks.remove().run();
+      assertNull(menu.address(0));
+      assertEquals(List.of(0, 1, 1, 0, 0), pages);
+      assertEquals(1, inventoryOpens);
+      assertEquals(0, inventoryCloses);
+    }
+  }
+
+  private MenuSession<String> screen() {
+    return Menu.<String>builder(Component.empty(), ".........").build().session();
+  }
+
+  @Test
+  void switchBackAndReplaceKeepInventoryModeUntilRootEnds() {
+    try (InteractionService service = start()) {
+      events = service;
+      Player player = menuViewer();
+      MenuSession<String> parent = screen(), child = screen(), replacement = screen();
+      service.open(player, (p, input) -> parent, "", result -> assertEquals(1, inventoryCloses));
+      parent.submit(Transition.push((p, input) -> child, "", true, result -> Transition.resume()));
+      tasks.remove().run();
+      assertSame(child.getInventory(), top);
+      assertEquals(0, inventoryCloses);
+      child.submit(Transition.cancel());
+      tasks.remove().run();
+      assertSame(parent.getInventory(), top);
+      assertTrue(parent.active(2));
+      parent.submit(Transition.replace(replacement));
+      tasks.remove().run();
+      assertSame(replacement.getInventory(), top);
+      assertEquals(4, inventoryOpens);
+      assertEquals(0, inventoryCloses);
+      replacement.submit(Transition.complete("ok"));
+      tasks.remove().run();
+      assertEquals(1, inventoryCloses);
+      assertNull(top);
+    }
+  }
+
+  @Test
+  void rejectedChildResumesOnceAndExternalSwitchEndsStack() {
+    try (InteractionService service = start()) {
+      events = service;
+      Player player = menuViewer();
+      MenuSession<String> parent = screen();
+      List<InvocationResult<String>> results = new ArrayList<>();
+      service.open(player, (p, input) -> parent, "", result -> fail());
+      rejectOpen = true;
+      parent.submit(
+          Transition.push(
+              (p, input) -> screen(),
+              "",
+              true,
+              result -> {
+                results.add(result);
+                return Transition.resume();
+              }));
+      tasks.remove().run();
+      tasks.remove().run();
+      assertEquals(
+          List.of(new InvocationResult.Interrupted<>(InterruptionReason.OPEN_REJECTED)), results);
+      assertTrue(parent.active(2));
+      service.onClose(new InventoryCloseEvent(view, InventoryCloseEvent.Reason.OPEN_NEW));
+      assertNull(service.current(player));
+      assertEquals(0, inventoryCloses);
+    }
+  }
+
+  @Test
+  void immediateRoutingKeepsOutgoingViewInertUntilNextMenu() {
+    try (InteractionService service = start()) {
+      events = service;
+      Player player = menuViewer();
+      MenuSession<String> parent = screen(), child = screen();
+      service.open(player, (p, input) -> parent, "", result -> fail());
+      parent.submit(Transition.replace(Session.of(step -> step.submit(Transition.replace(child)))));
+      tasks.remove().run();
+      assertSame(parent.getInventory(), top);
+      click(service, 0);
+      assertEquals(0, inventoryCloses);
+      tasks.remove().run();
+      assertSame(child.getInventory(), top);
+      assertEquals(0, inventoryCloses);
+      child.submit(Transition.replace(Session.of(step -> {})));
+      tasks.remove().run();
+      assertEquals(1, inventoryCloses);
+      assertNull(top);
+    }
+  }
+
+  @Test
+  void escapeCancelsOnlyChildAndDoesNotCloseAgain() {
+    try (InteractionService service = start()) {
+      events = service;
+      Player player = menuViewer();
+      MenuSession<String> parent = screen(), child = screen();
+      service.open(player, (p, input) -> parent, "", result -> fail());
+      parent.submit(
+          Transition.push(
+              (p, input) -> child,
+              "",
+              true,
+              result -> {
+                assertInstanceOf(InvocationResult.Cancelled.class, result);
+                return Transition.resume();
+              }));
+      tasks.remove().run();
+      service.onClose(new InventoryCloseEvent(view, InventoryCloseEvent.Reason.PLAYER));
+      top = null;
+      tasks.remove().run();
+      assertTrue(parent.active(2));
+      assertEquals(0, inventoryCloses);
+    }
   }
 
   @Test
