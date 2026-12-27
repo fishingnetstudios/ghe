@@ -85,6 +85,14 @@ Set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to your token. Add
 
 Download the compiled [Warps example plugin](https://github.com/fishingnetstudios/ghe/releases) from GitHub Releases. Choose the `warps-<version>-all.jar` asset, place it in your Paper server’s `plugins/` directory and restart the server. Run `/warps` in game to browse destinations.
 
+## Sponsoring
+
+| Join Us  | Join Us  |
+|---|---|
+| [![Alt text](./assets/discord-banner.png)](https://discord.gg/HRAEKapRwx)  | [![Alt text](./assets/b2l-banner.png)](https://buildtolaunch.org/join/6e18cb334baa1a40?k=referral)  |
+
+[![Alt text](./assets/freaksmc-banner.png)](https://freaksmc.com/?ref=BANHMI)
+
 ## Contributing
 
 See the [contributing guide](CONTRIBUTING.md) for local builds, testing and pull requests.
@@ -92,3 +100,5 @@ See the [contributing guide](CONTRIBUTING.md) for local builds, testing and pull
 ## License
 
 Ghe is licensed under the [GNU General Public License v3.0](LICENSE).
+
+![](./assets/studio-banner.png)
