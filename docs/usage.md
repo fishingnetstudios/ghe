@@ -26,7 +26,9 @@ For a Config 2 host, replace the builder and button with `selection.<String>buil
 
 ### Collect text
 
-Bind `naming.render().bind(interactions, "/warpspet reply")` for a `Flow<String, String>`. The input is initial text. Register the route with token and greedy text arguments and forward them to `interactions.reply(player, token, text)`. Choose the first supported entry in `mediums`. A failed submission never opens a fallback automatically.
+Bind `naming.render().bind(interactions, "/warpspet reply")` for a `Flow<String, String>`. The input is initial text. Register the route with a word argument for the eight-character Base64URL token and a greedy text argument. Forward them to `interactions.reply(player, token, text)`.
+
+Binding selects the first supported entry in `mediums`. Ghe skips command input when the route, two spaces, token and full `max-length` exceed the [256-unit client limit](v0.1/interaction.md#71-suggested-command). The Warps route leaves 231 UTF-16 units for text. Binding fails if no choice fits. A failed submission never opens a fallback automatically.
 
 ```yaml
 mediums: [sign, command]

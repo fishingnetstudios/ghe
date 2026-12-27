@@ -315,7 +315,11 @@ chat:
 
 The host registers a command accepting a token followed by a greedy text argument. Bind the same route, including the leading slash, and forward the sender and arguments to `interactions.reply(player, token, text)`. It returns false for an unmatched reply.
 
-Clicking **Click here** fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Each token belongs to one player and expires when the session ends or resumes. A command may appear in server logs.
+Clicking **Click here** fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Every opening gets a fresh eight-character Base64URL token, for example `/warpspet reply k7Nx2pQa Buddy`. Treat the token as an opaque word. Ghe checks it against the player's current opening so an old suggestion cannot answer a later prompt. A command may appear in server logs.
+
+The vanilla 1.21.4 and 26.3 chat boxes allow 256 UTF-16 units including the leading slash. At bind time Ghe reserves the route, two spaces and eight token characters. The reply capacity is `256 - route.length() - 2 - 8`. The initial text occupies part of the editable reply.
+
+For `/warpspet reply`, a maximum length of 231 fits exactly. At 232, `mediums: [command, book]` selects the book even if the initial text is empty. With only `command`, binding fails and reports the available capacity. Shorten the route, reduce the maximum length or provide another medium.
 
 Each entry in `chat.messages` is a MiniMessage template. If any entry uses `<reply>`, only marked spans receive the suggestion. Otherwise Ghe makes each message clickable and preserves existing click events. In Java, mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`.
 

@@ -311,7 +311,8 @@ public final class InteractionService implements AutoCloseable, Listener {
 
     /**
      * Binds the first supported text definition to a reusable flow on the host owner.
-     * A null route disables commands. A placed sign is needed only without virtual signs.
+     * A null route disables commands. Skip a command if its maximum reply cannot fit
+     * in the client's 256 UTF-16 units. A placed sign is needed only without virtual signs.
      * @param selector ordered choices
      * @param route host reply command, including the leading slash, or null
      * @param placedSign optional provider run when the viewer opens a baseline sign
@@ -324,6 +325,7 @@ public final class InteractionService implements AutoCloseable, Listener {
         checkNotNull(selector, "selector");
         checkState(!closed, "Interaction service is closed");
         if (route != null) checkArgument(route.startsWith("/") && !route.substring(1).isBlank(), "Missing reply command");
+        int capacity = route == null ? 0 : CommandPromptSession.capacity(route);
         for (TextPrompt prompt : selector.prompts()) {
             switch (prompt) {
                 case SignPrompt sign -> {
@@ -332,13 +334,18 @@ public final class InteractionService implements AutoCloseable, Listener {
                     }
                 }
                 case CommandPrompt command -> {
-                    if (route != null) return (player, input) -> new CommandPromptSession(command, input, route);
+                    if (route != null && command.maxLength() <= capacity) {
+                        return (player, input) -> new CommandPromptSession(command, input, route);
+                    }
                 }
                 case ChatPrompt chat -> { return (player, input) -> new ChatPromptSession(chat, input); }
                 case BookPrompt book -> { return (player, input) -> new BookPromptSession(book, input); }
             }
         }
-        throw new IllegalArgumentException("No supported input medium in " + selector.mediums());
+        String reason = route != null && selector.mediums().contains(Medium.COMMAND)
+                ? ". Command route " + route + " allows at most " + capacity + " UTF-16 units for the reply"
+                : "";
+        throw new IllegalArgumentException("No supported input medium in " + selector.mediums() + reason);
     }
 
     @EventHandler

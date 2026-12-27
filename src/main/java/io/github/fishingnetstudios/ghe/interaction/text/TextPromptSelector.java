@@ -13,6 +13,8 @@ import static com.google.common.base.Preconditions.*;
 
 /**
  * Ordered text alternatives. Copies a nonempty list and selects once at bind time.
+ * Commands require a route and room for the full maximum reply, two spaces and
+ * an eight-character token within the client's 256 UTF-16 units.
  * Cancellation, timeout and failed opens never select another alternative.
  * {@snippet :
  * TextPromptSelector names = new TextPromptSelector(List.of(

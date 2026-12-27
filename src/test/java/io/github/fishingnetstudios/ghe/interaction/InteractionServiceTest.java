@@ -138,6 +138,7 @@ class InteractionServiceTest {
             Player player = viewer();
             service.open(player, names, "", results::add);
             String token = message.clickEvent().value().split(" ")[2];
+            assertTrue(token.matches("[A-Za-z0-9_-]{8}"));
             assertFalse(service.reply(viewer(), token, "Wrong player"));
             assertFalse(service.reply(player, "unknown", "Stale"));
             assertTrue(service.reply(player, token, "Buddy"));
@@ -147,6 +148,40 @@ class InteractionServiceTest {
             service.open(player, names, "", results::add);
             assertFalse(service.reply(player, token, "Previous opening"));
             assertEquals(1, results.size());
+        }
+    }
+
+    @Test
+    void commandFitsExactlyAtTheClientLimitAndPreservesInitialText() {
+        try (InteractionService service = start()) {
+            String route = "/warpspet reply";
+            String initial = "x".repeat(229) + "\uD83D\uDC36";
+            CommandPrompt command = new CommandPrompt(List.of(Component.text("Reply")), 231, 200);
+            TextPromptSelector selector = new TextPromptSelector(List.of(command, new ChatPrompt(List.of(), 231, 200)));
+            service.open(viewer(), selector.bind(service, route), initial, ignored -> {});
+            String suggestion = message.clickEvent().value();
+            assertEquals(256, suggestion.length());
+            assertTrue(suggestion.startsWith(route + " "));
+            assertTrue(suggestion.endsWith(" " + initial));
+        }
+    }
+
+    @Test
+    void oversizedCommandSkipsToTheFirstUsableAlternativeAtBindTime() {
+        try (InteractionService service = start()) {
+            String route = "/warpspet reply";
+            CommandPrompt large = new CommandPrompt(List.of(), 232, 200);
+            CommandPrompt small = new CommandPrompt(List.of(), 231, 200);
+            ChatPrompt chat = new ChatPrompt(List.of(), 232, 200);
+            BookPrompt book = new BookPrompt(Component.empty(), List.of(), 232, 200);
+            TextPromptSelector choices = new TextPromptSelector(List.of(large, small, chat, book));
+            assertInstanceOf(CommandPromptSession.class, choices.bind(service, route).start(viewer(), ""));
+            assertInstanceOf(ChatPromptSession.class, choices.bind(service, route + "s").start(viewer(), ""));
+            assertInstanceOf(ChatPromptSession.class, choices.bind(service, null).start(viewer(), ""));
+            assertThrows(IllegalArgumentException.class, () -> choices.bind(service, "missingSlash"));
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                    () -> new TextPromptSelector(List.of(large)).bind(service, route));
+            assertTrue(failure.getMessage().contains("231"), failure.getMessage());
         }
     }
 
