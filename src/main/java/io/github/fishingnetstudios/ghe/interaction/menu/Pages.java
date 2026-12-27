@@ -1,4 +1,4 @@
-package io.github.fishingnetstudios.ghe.menu;
+package io.github.fishingnetstudios.ghe.interaction.menu;
 
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.util.ArrayList;

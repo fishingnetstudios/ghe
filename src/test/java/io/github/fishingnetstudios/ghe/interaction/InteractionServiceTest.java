@@ -1,12 +1,21 @@
 package io.github.fishingnetstudios.ghe.interaction;
 
+import io.github.fishingnetstudios.ghe.interaction.text.BookPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.ChatPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.CommandPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.SignPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
+import io.papermc.paper.chat.ChatRenderer;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.chat.SignedMessage;
+import java.util.Set;
 import io.papermc.paper.threadedregions.scheduler.EntityScheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import io.github.fishingnetstudios.ghe.menu.Region;
+import io.github.fishingnetstudios.ghe.interaction.menu.Region;
 import java.util.concurrent.CompletableFuture;
-import io.github.fishingnetstudios.ghe.menu.Menu;
-import io.github.fishingnetstudios.ghe.menu.MenuSession;
-import io.github.fishingnetstudios.ghe.menu.Metadata;
+import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
+import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
+import io.github.fishingnetstudios.ghe.interaction.menu.Metadata;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
@@ -119,9 +128,10 @@ class InteractionServiceTest {
     @Test
     void commandFallbackAcceptsOnlyOneReplyFromTheCorrectPlayer() {
         try (InteractionService service = start()) {
-            TextPrompt prompt = new TextPrompt(List.of(TextPrompt.Medium.SIGN,
-                    TextPrompt.Medium.COMMAND), Component.text("Name"), List.of(Component.text("Reply")),
-                    java.util.Collections.nCopies(4, Component.empty()), 0, 32, 200);
+            TextPromptSelector prompt = new TextPromptSelector(List.of(
+                    new SignPrompt(List.of(), 0, 32, 200),
+                    new CommandPrompt(List.of(Component.text("Reply")), 32, 200)));
+            assertInstanceOf(SignPromptSession.class, prompt.bind(service, null, player -> null).start(viewer(), ""));
             assertThrows(IllegalArgumentException.class, () -> prompt.bind(service, null));
             Flow<String, String> names = prompt.bind(service, "/pets reply");
             List<InvocationResult<String>> results = new ArrayList<>();
@@ -137,6 +147,52 @@ class InteractionServiceTest {
             service.open(player, names, "", results::add);
             assertFalse(service.reply(player, token, "Previous opening"));
             assertEquals(1, results.size());
+        }
+    }
+
+    private AsyncChatEvent chat(Player player, String value) {
+        Component message = Component.text(value);
+        return new AsyncChatEvent(true, player, Set.of(), ChatRenderer.defaultRenderer(),
+                message, message, SignedMessage.system(value, message));
+    }
+
+    @Test
+    void chatCaptureIsSingleUseAndStaleDeliveryCannotAnswerANewPrompt() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            Flow<String, String> flow = new TextPromptSelector(List.of(
+                    new ChatPrompt(List.of(), 32, 200))).bind(service, null);
+            List<InvocationResult<String>> results = new ArrayList<>();
+            service.open(player, flow, "", results::add);
+            AsyncChatEvent first = chat(player, "old");
+            service.onChat(first);
+            assertTrue(first.isCancelled());
+            AsyncChatEvent second = chat(player, "ignored");
+            service.onChat(second);
+            assertFalse(second.isCancelled());
+            service.invalidate();
+            service.open(player, flow, "", results::add);
+            tasks.remove().run();
+            assertTrue(results.isEmpty());
+            service.onChat(chat(player, "new"));
+            tasks.remove().run();
+            tasks.remove().run();
+            assertEquals(List.of(new InvocationResult.Success<>("new")), results);
+        }
+    }
+
+    @Test
+    void fullHotbarInterruptsWithoutTryingTheNextPrompt() {
+        try (InteractionService service = start()) {
+            storage = proxy(PlayerInventory.class, (name, args) -> name.equals("firstEmpty") ? 9 : null);
+            TextPromptSelector selector = new TextPromptSelector(List.of(
+                    new BookPrompt(Component.text("Story"), List.of(), 64, 200),
+                    new CommandPrompt(List.of(Component.text("Reply")), 32, 200)));
+            List<InvocationResult<String>> results = new ArrayList<>();
+            service.open(viewer(), selector.bind(service, "/reply"), "", results::add);
+            tasks.remove().run();
+            assertEquals(List.of(new InvocationResult.Interrupted<>(InterruptionReason.NO_FREE_HOTBAR_SLOT)), results);
+            assertNull(message);
         }
     }
 

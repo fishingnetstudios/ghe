@@ -1,4 +1,4 @@
-package io.github.fishingnetstudios.ghe.menu;
+package io.github.fishingnetstudios.ghe.interaction.menu;
 
 import io.github.fishingnetstudios.config.ConfigFactory;
 import io.github.fishingnetstudios.config.NamingPolicy;
@@ -7,7 +7,8 @@ import io.github.fishingnetstudios.ghe.config.ConfigLoader;
 import io.github.fishingnetstudios.ghe.config.adapter.GheAdapters;
 import io.github.fishingnetstudios.ghe.config.model.MenuConfig;
 import io.github.fishingnetstudios.ghe.config.model.TextPromptConfig;
-import io.github.fishingnetstudios.ghe.interaction.TextPrompt;
+import io.github.fishingnetstudios.ghe.interaction.Medium;
+import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,6 +49,7 @@ class MenuTest {
             assertThrows(IllegalArgumentException.class, () -> model.builder().build());
             Menu<String> menu = model.<String>builder().action("pets:dog", click -> Menu.Decision.stay()).build();
             assertEquals(0, menu.metadata.get(NamespacedKey.fromString("pets:count"), Integer.class));
+            assertEquals(Medium.MENU, menu.medium());
             MenuSession<String> session = menu.session();
             assertSame(session.cell(2), session.cell(4));
             assertNotEquals(session.address(2), session.address(4));
@@ -55,11 +57,11 @@ class MenuTest {
             assertEquals("dog", session.cell(2).metadata().get(NamespacedKey.fromString("pets:type"), String.class));
             String field = policy == NamingPolicy.DEFAULT ? "maxLength" : "max-length";
             Files.writeString(file, "mediums: [SIGN, book, chat]\n" + field + ": 32");
-            TextPrompt prompt = loader.load(file, TextPromptConfig.class).render();
-            assertEquals(32, prompt.maxLength());
-            assertEquals(List.of(TextPrompt.Medium.SIGN, TextPrompt.Medium.BOOK, TextPrompt.Medium.COMMAND), prompt.mediums());
+            TextPromptSelector prompt = loader.load(file, TextPromptConfig.class).render();
+            assertEquals(32, prompt.prompts().getFirst().maxLength());
+            assertEquals(List.of(Medium.SIGN, Medium.BOOK, Medium.COMMAND), prompt.mediums());
             Files.writeString(file, "mediums: [chat]\nchat: {ordinary: true}");
-            assertEquals(List.of(TextPrompt.Medium.CHAT), loader.load(file, TextPromptConfig.class).render().mediums());
+            assertEquals(List.of(Medium.CHAT), loader.load(file, TextPromptConfig.class).render().mediums());
             Files.writeString(file, field + ": 0");
             assertThrows(ConfigException.class, () -> loader.load(file, TextPromptConfig.class));
         }

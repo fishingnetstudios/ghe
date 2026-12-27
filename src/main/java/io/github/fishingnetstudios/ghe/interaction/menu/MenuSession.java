@@ -1,4 +1,4 @@
-package io.github.fishingnetstudios.ghe.menu;
+package io.github.fishingnetstudios.ghe.interaction.menu;
 
 import io.github.fishingnetstudios.ghe.interaction.InteractionService;
 import io.github.fishingnetstudios.ghe.interaction.InterruptionReason;

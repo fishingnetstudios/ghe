@@ -13,7 +13,8 @@ import io.github.fishingnetstudios.ghe.interaction.InvocationResult;
 import io.github.fishingnetstudios.ghe.interaction.InteractionService;
 import io.github.fishingnetstudios.ghe.interaction.InterruptionReason;
 import io.github.fishingnetstudios.ghe.interaction.Transition;
-import io.github.fishingnetstudios.ghe.menu.Menu;
+import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
+import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
 import io.github.fishingnetstudios.ghe.i18n.Diagnostics;
 import io.github.fishingnetstudios.ghe.i18n.Translations;
 import io.github.fishingnetstudios.ghe.item.ItemTag;
@@ -108,7 +109,8 @@ public final class WarpsPlugin extends JavaPlugin {
         private transient Flow<UUID, String> flow;
 
         private void bind(InteractionService service) {
-            Flow<String, String> names = naming.render().bind(service, "/warpspet reply");
+            TextPromptSelector prompts = naming.render();
+            Flow<String, String> names = prompts.bind(service, "/warpspet reply");
             flow = selection.<String>builder().action("pets:dog", click -> {
                 String type = click.metadata().get(NamespacedKey.fromString("pets:type"), String.class);
                 if (!"dog".equals(type)) return Menu.Decision.stay();

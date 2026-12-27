@@ -1,5 +1,6 @@
-package io.github.fishingnetstudios.ghe.menu;
+package io.github.fishingnetstudios.ghe.interaction.menu;
 
+import io.github.fishingnetstudios.ghe.interaction.Medium;
 import io.github.fishingnetstudios.ghe.interaction.Flow;
 import io.github.fishingnetstudios.ghe.interaction.Transition;
 import java.util.HashMap;
@@ -25,6 +26,9 @@ import static com.google.common.base.Preconditions.*;
  * @since 0.1.0
  */
 public final class Menu<O> {
+    /** Identifies inventory interactions. @since 0.1.0 */
+    public Medium medium() { return Medium.MENU; }
+
     public record Decision<T>(Kind kind, @Nullable Transition<T> transition) {
         public enum Kind { PASS, STAY, TRANSFER, NAVIGATE }
         public Decision {

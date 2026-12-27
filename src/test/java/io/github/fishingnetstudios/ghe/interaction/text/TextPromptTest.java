@@ -1,5 +1,6 @@
-package io.github.fishingnetstudios.ghe.interaction;
+package io.github.fishingnetstudios.ghe.interaction.text;
 
+import io.github.fishingnetstudios.ghe.interaction.Medium;
 import io.github.fishingnetstudios.config.ConfigFactory;
 import io.github.fishingnetstudios.config.Dictionary;
 import io.github.fishingnetstudios.config.NamingPolicy;
@@ -23,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TextPromptTest {
     @TempDir Path directory;
 
-    private TextPrompt load(String yaml, boolean kebab) throws IOException {
+    private TextPromptSelector load(String yaml, boolean kebab) throws IOException {
         ConfigFactory factory = GheAdapters.register(new ConfigFactory.Builder())
                 .useNamingPolicy(kebab ? NamingPolicy.KEBAB_CASE : NamingPolicy.DEFAULT).build();
         Path file = Files.writeString(directory.resolve("prompt.yml"), yaml);
@@ -43,21 +44,28 @@ class TextPromptTest {
             factory.getNormalizer().normalizeToDictionary(settings, normalized);
             TextPromptConfig restored = (TextPromptConfig) factory.getDenormalizer()
                     .denormalize(normalized, TextPromptConfig.class);
-            assertEquals(List.of(TextPrompt.Medium.BOOK, TextPrompt.Medium.SIGN,
-                    TextPrompt.Medium.CHAT, TextPrompt.Medium.COMMAND), restored.render().mediums());
-            assertEquals(Component.text("Pet story"), restored.render().bookTitle());
-            assertEquals(List.of(TextPrompt.Medium.COMMAND), load("{}", kebab).mediums());
+            assertEquals(List.of(Medium.BOOK, Medium.SIGN,
+                    Medium.CHAT, Medium.COMMAND), restored.render().mediums());
+            assertEquals(Component.text("Pet story"), assertInstanceOf(BookPrompt.class, restored.render().prompts().getFirst()).bookTitle());
+            assertEquals(List.of(Medium.COMMAND), load("{}", kebab).mediums());
             assertThrows(ConfigException.class, () -> load("mediums: []", kebab));
+            ConfigException menu = assertThrows(ConfigException.class,
+                    () -> load("mediums: [command, MeNu]", kebab));
+            assertTrue(menu.getMessage().contains("mediums[1]"), menu.getMessage());
             ConfigException invalid = assertThrows(ConfigException.class,
                     () -> load("mediums: [book, dialog]", kebab));
             assertTrue(invalid.getMessage().contains("mediums[1]"), invalid.getMessage());
         }
     }
 
+    private SignPrompt sign(String yaml, boolean kebab) throws IOException {
+        return assertInstanceOf(SignPrompt.class, load("mediums: [sign]\n" + yaml, kebab).prompts().getFirst());
+    }
+
     @Test
     void omittedAndEmptyLinesAlwaysCaptureFirstLine() throws IOException {
         for (String sign : List.of("{}", "{lines: []}", "{lines: ['']}", "{lines: ['', '^ Name']}")) {
-            TextPrompt prompt = load("sign: " + sign, true);
+            SignPrompt prompt = sign("sign: " + sign, true);
             assertEquals(0, prompt.captureInputUntilIndex());
             assertEquals(Component.empty(), prompt.signLine(0));
             assertEquals(Component.empty(), prompt.signLine(3));
@@ -72,8 +80,8 @@ class TextPromptTest {
             String prefix = "sign:\n  lines: ['', '', '', 'hint']\n  " + key + ": ";
             List<Component> submitted = List.of(Component.text("one"), Component.empty(),
                     Component.text("three"), Component.text("hint"));
-            assertEquals("one\n\nthree", load(prefix + 2, kebab).capture(submitted));
-            assertEquals("one\n\nthree\nhint", load(prefix.replace("hint", "") + 3, kebab).capture(submitted));
+            assertEquals("one\n\nthree", sign(prefix + 2, kebab).capture(submitted));
+            assertEquals("one\n\nthree\nhint", sign(prefix.replace("hint", "") + 3, kebab).capture(submitted));
             for (String invalid : List.of(prefix + -1, prefix + 4, "sign: {" + key + ": 1}")) {
                 ConfigException failure = assertThrows(ConfigException.class, () -> load(invalid, kebab));
                 assertTrue(failure.getMessage().contains(key), failure.getMessage());
@@ -100,24 +108,40 @@ class TextPromptTest {
     }
 
     @Test
+    void selectorCopiesAlternativesAndKeepsPerPromptSettings() {
+        List<Component> messages = new java.util.ArrayList<>(List.of(Component.text("Reply")));
+        List<TextPrompt> choices = new java.util.ArrayList<>(List.of(
+                new CommandPrompt(messages, 32, 100), new ChatPrompt(messages, 64, 200)));
+        TextPromptSelector selector = new TextPromptSelector(choices);
+        choices.clear();
+        messages.clear();
+        assertEquals(List.of(Medium.COMMAND, Medium.CHAT), selector.mediums());
+        CommandPrompt command = assertInstanceOf(CommandPrompt.class, selector.prompts().getFirst());
+        assertEquals(List.of(Component.text("Reply")), command.messages());
+        assertEquals(32, command.maxLength());
+        assertEquals(200, selector.prompts().getLast().timeoutTicks());
+        assertThrows(IllegalArgumentException.class, () -> new TextPromptSelector(List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new ChatPrompt(List.of(), 0, 200));
+        assertThrows(IllegalArgumentException.class, () -> new BookPrompt(Component.empty(), List.of(), 32, 0));
+    }
+
+    @Test
     void javaConstructionEnforcesSignLayout() {
         Component blank = Component.empty();
         Component hint = Component.text("Name");
-        assertThrows(IllegalArgumentException.class, () -> new TextPrompt(List.of(TextPrompt.Medium.SIGN),
-                blank, List.of(), List.of(blank, hint), 1, 64, 200));
-        assertThrows(IllegalArgumentException.class, () -> new TextPrompt(List.of(TextPrompt.Medium.SIGN),
-                blank, List.of(), List.of(blank, blank, blank, blank, hint), 0, 64, 200));
+        assertThrows(IllegalArgumentException.class, () -> new SignPrompt(List.of(blank, hint), 1, 64, 200));
+        assertThrows(IllegalArgumentException.class, () -> new SignPrompt(List.of(blank, blank, blank, blank, hint), 0, 64, 200));
     }
 
     @Test
     void bindOnlyMarkedPartsAndKeepOtherCommands() throws IOException {
-        TextPrompt prompt = load("""
+        CommandPrompt prompt = assertInstanceOf(CommandPrompt.class, load("""
                 chat:
                   messages:
                     - "Name your <subject>"
                     - "Please <reply>click</reply> here"
                     - "<click:suggest_command:'/help'>Help</click>"
-                """, true);
+                """, true).prompts().getFirst());
         ClickEvent reply = ClickEvent.suggestCommand("/pets reply token ");
         List<Component> lines = prompt.instructions(reply);
         assertEquals(Component.text("Name your dog"), lines.getFirst());
@@ -126,6 +150,6 @@ class TextPromptTest {
         assertEquals(ClickEvent.suggestCommand("/help"), lines.getLast().clickEvent());
         assertTrue(prompt.instructions(null).get(1).children().stream().allMatch(child -> child.clickEvent() == null));
         assertNotEquals(lines, prompt.instructions(ClickEvent.suggestCommand("/pets reply other ")));
-        assertEquals(reply, load("chat: {messages: ['Click']}", true).instructions(reply).getFirst().clickEvent());
+        assertEquals(reply, new CommandPrompt(List.of(Component.text("Click")), 64, 200).instructions(reply).getFirst().clickEvent());
     }
 }

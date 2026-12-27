@@ -4,7 +4,14 @@ import io.github.fishingnetstudios.config.meta.Describe;
 import io.github.fishingnetstudios.config.meta.Optional;
 import io.github.fishingnetstudios.ghe.config.ValidationContext;
 import io.github.fishingnetstudios.ghe.config.internal.GheModel;
-import io.github.fishingnetstudios.ghe.interaction.TextPrompt;
+import io.github.fishingnetstudios.ghe.interaction.Medium;
+import io.github.fishingnetstudios.ghe.interaction.text.BookPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.ChatPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.CommandPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.SignPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.TextPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
+import net.kyori.adventure.text.Component;
 import io.github.fishingnetstudios.ghe.text.TextTemplate;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +24,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
  */
 public final class TextPromptConfig implements GheModel {
     @Optional @Describe({"Ordered sign, book, command or chat choices. Defaults to command."})
-    private List<TextPrompt.Medium> mediums = List.of(TextPrompt.Medium.COMMAND);
+    private List<Medium> mediums = List.of(Medium.COMMAND);
     @Optional @Describe({"Limit in UTF-16 units. Defaults to 64."})
     private int maxLength = 64;
     @Optional @Describe({"Timeout in ticks. Defaults to 1200."})
@@ -40,19 +47,31 @@ public final class TextPromptConfig implements GheModel {
         if (mediums.isEmpty()) {
             throw context.error("mediums", "ghe.prompt.empty", Map.of(), "expected at least one medium.");
         }
+        int menu = mediums.indexOf(Medium.MENU);
+        if (menu >= 0) {
+            throw context.elementError("mediums", menu, "ghe.prompt.medium", Map.of("medium", "menu"),
+                    "expected sign, command, chat or book.");
+        }
     }
 
-    private TextPrompt.Medium resolveMedium(TextPrompt.Medium value) {
-        return value == TextPrompt.Medium.CHAT && !chat.ordinary ? TextPrompt.Medium.COMMAND : value;
+    private Medium resolveMedium(Medium value) {
+        return value == Medium.CHAT && !chat.ordinary ? Medium.COMMAND : value;
     }
 
-    public TextPrompt render(TagResolver... tags) {
+    /** Renders ordered choices without opening a session. @since 0.1.0 */
+    public TextPromptSelector render(TagResolver... tags) {
         TagResolver replies = TagResolver.builder().resolver(TagResolver.resolver("reply", Tag.styling(TextPrompt.REPLY)))
                 .resolvers(tags).build();
-        return new TextPrompt(mediums.stream().map(this::resolveMedium).toList(), book.title.render(tags),
-                chat.messages.stream().map(message -> message.render(replies)).toList(),
-                sign.lines.stream().map(line -> line.render(tags)).toList(), sign.captureInputUntilIndex,
-                maxLength, timeoutTicks);
+        List<Component> messages = chat.messages.stream().map(message -> message.render(replies)).toList();
+        List<Component> lines = sign.lines.stream().map(line -> line.render(tags)).toList();
+        Component title = book.title.render(tags);
+        return new TextPromptSelector(mediums.stream().map(this::resolveMedium).<TextPrompt>map(medium -> switch (medium) {
+            case SIGN -> new SignPrompt(lines, sign.captureInputUntilIndex, maxLength, timeoutTicks);
+            case COMMAND -> new CommandPrompt(messages, maxLength, timeoutTicks);
+            case CHAT -> new ChatPrompt(messages, maxLength, timeoutTicks);
+            case BOOK -> new BookPrompt(title, messages, maxLength, timeoutTicks);
+            case MENU -> throw new IllegalArgumentException("MENU cannot receive text");
+        }).toList());
     }
 
     public static final class Chat {

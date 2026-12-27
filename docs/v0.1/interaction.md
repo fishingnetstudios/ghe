@@ -232,10 +232,24 @@ The [Warps example](../../examples/warps/src/main/java/example/warps/WarpsPlugin
 Here `naming` is a validated `TextPromptConfig`. Binding creates a reusable flow. The route `/warpspet reply` handles [command replies](#7-chat-and-command-replies). The host can start `names` as a root or push it as a child. In both cases the input string supplies the initial text.
 
 ```java
-Flow<String, String> names = naming.render().bind(interactions, "/warpspet reply");
+TextPromptSelector prompts = naming.render();
+Flow<String, String> names = prompts.bind(interactions, "/warpspet reply");
 ```
 
-A text prompt returns a string. A confirmation returns a Boolean. Within each step, `mediums` lists alternatives in preference order. Binding selects the first supported choice. If none qualifies, binding fails. A later cancellation, timeout or failed open does not automatically try another medium.
+The `interaction.text` package contains the shared `TextPrompt` interface and four reusable definitions. Each definition reports one `interaction.Medium` through `medium()`. A selector keeps those definitions in preference order. Java hosts can build the same flow without YAML.
+
+```java
+SignPrompt sign = new SignPrompt(List.of(Component.empty(), Component.text("^ Name")), 0, 32, 200);
+CommandPrompt command = new CommandPrompt(List.of(Component.text("Enter a name")), 32, 200);
+TextPromptSelector choices = new TextPromptSelector(List.of(sign, command));
+Flow<String, String> names = choices.bind(interactions, "/warpspet reply");
+```
+
+The final two constructor arguments set the maximum length in UTF-16 units and the timeout in ticks. Each invocation gets its own session. To use a single prompt, pass a one-element list. For example, `new TextPromptSelector(List.of(new ChatPrompt(messages, 32, 200)))` captures ordinary chat. Use `new BookPrompt(title, messages, 256, 1200)` for a writable book.
+
+Inventory types live in `interaction.menu`. A `Menu<O>` reports `Medium.MENU` and returns the host's result type. A text prompt returns a string. Ghe rejects `menu` anywhere in a text list, even after a usable choice. For example, `[command, menu]` fails validation at `mediums[1]`.
+
+In YAML, `mediums` lists alternatives in preference order. Binding selects the first supported choice. If none qualifies, binding fails. A later cancellation, timeout or failed open does not automatically try another medium.
 
 ```yaml
 mediums: [sign, command]
@@ -314,7 +328,7 @@ chat:
   messages: ["Type your answer in chat."]
 ```
 
-In YAML, `chat` defaults to command replies. Set `chat.ordinary` to true to opt into ordinary chat. In Java, choose `TextPrompt.Medium.CHAT` directly. The service cancels the first matching asynchronous chat event and dispatches its text to the session on the main thread. Ghe checks the count captured when the prompt began before accepting the reply. The reply tag has no command action in this mode.
+In YAML, `chat` defaults to command replies. Set `chat.ordinary` to true to opt into ordinary chat. In Java, construct a `ChatPrompt`. The service cancels the first matching asynchronous chat event and dispatches its text to the session on the main thread. Ghe checks the count captured when the prompt began before accepting the reply. The reply tag has no command action in this mode.
 
 > [!WARNING]
 > Avoid asking for sensitive information in chat. Other plugins can relay the message even when Ghe cancels the event. If the prompt expires while the player is typing, their reply can reach public chat.

@@ -1,4 +1,4 @@
-package io.github.fishingnetstudios.ghe.menu;
+package io.github.fishingnetstudios.ghe.interaction.menu;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

@@ -1,6 +1,15 @@
 package io.github.fishingnetstudios.ghe.interaction;
 
-import io.github.fishingnetstudios.ghe.menu.MenuSession;
+import io.github.fishingnetstudios.ghe.interaction.text.BookPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.ChatPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.CommandPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.SignPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.TextPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
+import java.util.function.Function;
+import org.bukkit.block.Sign;
+import org.jetbrains.annotations.Nullable;
+import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PlayerOpenSignEvent;
 import io.papermc.paper.math.Position;
@@ -300,6 +309,38 @@ public final class InteractionService implements AutoCloseable, Listener {
         end(event.getPlayer());
     }
 
+    /**
+     * Binds the first supported text definition to a reusable flow on the host owner.
+     * A null route disables commands. A placed sign is needed only without virtual signs.
+     * @param selector ordered choices
+     * @param route host reply command, including the leading slash, or null
+     * @param placedSign optional provider run when the viewer opens a baseline sign
+     * @return a reusable factory that creates a fresh session per invocation
+     * @throws IllegalArgumentException for an invalid route or no usable definition
+     * @since 0.1.0
+     */
+    public Flow<String, String> bind(TextPromptSelector selector, @Nullable String route,
+                                     @Nullable Function<Player, Sign> placedSign) {
+        checkNotNull(selector, "selector");
+        checkState(!closed, "Interaction service is closed");
+        if (route != null) checkArgument(route.startsWith("/") && !route.substring(1).isBlank(), "Missing reply command");
+        for (TextPrompt prompt : selector.prompts()) {
+            switch (prompt) {
+                case SignPrompt sign -> {
+                    if (prompts.signs != null || placedSign != null) {
+                        return (player, input) -> new SignPromptSession(sign, input, placedSign);
+                    }
+                }
+                case CommandPrompt command -> {
+                    if (route != null) return (player, input) -> new CommandPromptSession(command, input, route);
+                }
+                case ChatPrompt chat -> { return (player, input) -> new ChatPromptSession(chat, input); }
+                case BookPrompt book -> { return (player, input) -> new BookPromptSession(book, input); }
+            }
+        }
+        throw new IllegalArgumentException("No supported input medium in " + selector.mediums());
+    }
+
     @EventHandler
     public void changedWorld(PlayerChangedWorldEvent event) {
         end(event.getPlayer());
@@ -307,42 +348,46 @@ public final class InteractionService implements AutoCloseable, Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void drop(PlayerDropItemEvent event) {
-        TextPrompt.Active active = bookOwner(event.getPlayer());
+        BookPromptSession active = bookOwner(event.getPlayer());
         if (active != null && active.issued(event.getItemDrop().getItemStack())) event.setCancelled(true);
     }
 
-    private TextPrompt.Active bookOwner(Player player) {
+    private BookPromptSession bookOwner(Player player) {
         Session<?> current = current(player);
-        return current instanceof TextPrompt.Active active ? active : null;
+        return current instanceof BookPromptSession active ? active : null;
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void death(PlayerDeathEvent event) {
-        TextPrompt.Active active = bookOwner(event.getPlayer());
+        BookPromptSession active = bookOwner(event.getPlayer());
         if (active != null) event.getDrops().removeIf(active::issued);
         end(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void signOpened(PlayerOpenSignEvent event) {
-        TextPrompt.Active active = prompt(event.getPlayer());
+        TextPromptSession active = prompt(event.getPlayer());
         if (active != null && (event.getSide() != Side.FRONT
-                || !active.matches(Position.block(event.getSign().getLocation())))) end(event.getPlayer());
+                || !(active instanceof SignPromptSession sign)
+                || !sign.matches(Position.block(event.getSign().getLocation())))) {
+            end(event.getPlayer());
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void signChanged(SignChangeEvent event) {
         if (prompts.signs != null || event.getSide() != Side.FRONT) return;
-        TextPrompt.Active active = prompt(event.getPlayer());
-        if (active == null || !active.matches(Position.block(event.getBlock().getLocation()))) return;
+        TextPromptSession active = prompt(event.getPlayer());
+        if (!(active instanceof SignPromptSession sign)
+                || !sign.matches(Position.block(event.getBlock().getLocation()))) return;
         event.setCancelled(true);
-        active.sign(event.lines());
+        sign.sign(event.lines());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void click(InventoryClickEvent event) {
         if (event.getWhoClicked() instanceof Player player) {
-            TextPrompt.Active active = bookOwner(player);
+            BookPromptSession active = bookOwner(player);
             if (active != null && (active.issued(event.getCurrentItem()) || active.issued(event.getCursor()))) {
                 event.setCancelled(true);
             }
@@ -379,19 +424,19 @@ public final class InteractionService implements AutoCloseable, Listener {
         if (event.getPlayer() instanceof Player player) {
             Session<?> current = current(player);
             if (current == null) return;
-            if (current instanceof TextPrompt.Active
+            if (current instanceof TextPromptSession
                     || current instanceof MenuSession<?> menu && !menu.owns(this, event.getView())) {
                 end(player);
             }
         }
     }
 
-    TextPrompt.Active prompt(Player player) {
+    TextPromptSession prompt(Player player) {
         Session<?> session = current(player);
-        return session instanceof TextPrompt.Active active && active.active() ? active : null;
+        return session instanceof TextPromptSession active && active.active() ? active : null;
     }
 
-    void capture(TextPrompt.Active prompt) {
+    void capture(ChatPromptSession prompt) {
         long count = prompt.openCount();
         chat.put(prompt.player(), message -> prompt.dispatch(count, () -> prompt.answer(message)));
     }
@@ -409,13 +454,13 @@ public final class InteractionService implements AutoCloseable, Listener {
     /** Routes a host command's token and greedy text argument. @since 0.1.0 */
     public boolean reply(Player player, String token, String text) {
         checkState(plugin.getServer().isPrimaryThread(), "Reply on main thread");
-        TextPrompt.Active prompt = prompt(checkNotNull(player, "player"));
-        return prompt != null && prompt.reply(checkNotNull(token, "token"), checkNotNull(text, "text"));
+        TextPromptSession prompt = prompt(checkNotNull(player, "player"));
+        return prompt instanceof CommandPromptSession command && command.reply(checkNotNull(token, "token"), checkNotNull(text, "text"));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void book(PlayerEditBookEvent event) {
-        TextPrompt.Active active = prompt(event.getPlayer());
-        if (active != null) active.book(event);
+        TextPromptSession active = prompt(event.getPlayer());
+        if (active instanceof BookPromptSession book) book.book(event);
     }
 }
