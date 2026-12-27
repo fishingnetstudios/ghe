@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.github.fishingnetstudios.ghe"
-version = "0.1.0-SNAPSHOT"
+version = file("VERSION").readText().trim()
 
 repositories {
     mavenCentral()
@@ -90,6 +90,16 @@ publishing {
         maven {
             name = "localTest"
             url = layout.buildDirectory.dir("repo").get().asFile.toURI()
+        }
+        if (providers.gradleProperty("githubPackages").isPresent) {
+            maven {
+                name = "GitHubPackages"
+                url = uri("https://maven.pkg.github.com/fishingnetstudios/ghe")
+                credentials {
+                    username = providers.environmentVariable("GITHUB_ACTOR").get()
+                    password = providers.environmentVariable("GITHUB_TOKEN").get()
+                }
+            }
         }
     }
 }

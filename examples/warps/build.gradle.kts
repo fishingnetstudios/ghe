@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "example.warps"
-version = "0.1.0-SNAPSHOT"
+version = file("../../VERSION").readText().trim()
 
 repositories {
     mavenCentral()
@@ -51,7 +51,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
-    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT")
+    implementation("io.github.fishingnetstudios.ghe:ghe:$version")
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
     providers.gradleProperty("configVersion").orNull?.let { selected ->
         implementation("io.github.fishingnetstudios.config:config-core:$selected") {

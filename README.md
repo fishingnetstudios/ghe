@@ -12,7 +12,7 @@ Ghe provides typed YAML configuration, translations, inventory menus and text pr
 
 Target Java 21 and Paper 1.21.4 or later. Bundle Ghe and its resolved dependencies in your plugin JAR with [Gradle Shadow](docs/usage.md#gradle-hosts) or [Maven Shade](docs/usage.md#shade-the-host-jar). Leave Paper, Adventure and Guava on the server.
 
-GitHub Packages is the planned distribution channel. The examples use the current development version, `0.1.0-SNAPSHOT`. Once Ghe is published, use a version available in the registry. To try it now, [build from source](#build-and-run-warps).
+Use a published Ghe version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages) in place of `0.1.0-SNAPSHOT` below, or [build from source](#build-and-run-warps). The installable Warps example plugin is a separate download under [GitHub Releases](https://github.com/fishingnetstudios/ghe/releases).
 
 Use a GitHub personal access token (classic) with `read:packages` and access to Ghe. Keep credentials out of source control.
 
@@ -104,6 +104,10 @@ Run the Gradle Wrapper from the repository root. On Windows PowerShell, replace 
 ```
 
 The installable plugin is `examples/warps/build/libs/warps-0.1.0-SNAPSHOT-all.jar`. To run just the example tests, use `./gradlew -p examples/warps test`.
+
+### Publish a release
+
+Commit a non-snapshot version in [VERSION](VERSION), then push the matching tag, for example `v0.1.0` for `0.1.0`. CI tests both builds, publishes Ghe to GitHub Packages and attaches the checked `warps-0.1.0-all.jar` to the GitHub Release. Qualified tags such as `v0.1.0-rc.1` create prereleases. If only the release job fails, rerun the failed job to reuse the existing package and plugin build.
 
 For a quick in-game test, pick one server. Each task builds and loads the shaded Warps JAR automatically.
 
