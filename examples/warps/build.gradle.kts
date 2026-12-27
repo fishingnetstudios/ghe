@@ -32,8 +32,13 @@ repositories {
     }
 }
 
+val exactJava = providers.gradleProperty("exactJava").isPresent
+
+fun javaFor(minimum: Int): JavaLanguageVersion =
+    JavaLanguageVersion.of(if (exactJava) minimum else maxOf(minimum, JavaLanguageVersion.current().asInt()))
+
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = javaFor(21)
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -94,7 +99,7 @@ tasks.processResources {
 
 tasks.runServer {
     minecraftVersion("1.21.4")
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    javaLauncher = javaToolchains.launcherFor { languageVersion = javaFor(21) }
     runDirectory.set(layout.projectDirectory.dir("run-1.21.4"))
 }
 
@@ -104,7 +109,7 @@ tasks.register<RunServer>("runPaper26") {
     minecraftVersion("26.3")
     build(277)
     pluginJars.from(tasks.shadowJar.flatMap { it.archiveFile })
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    javaLauncher = javaToolchains.launcherFor { languageVersion = javaFor(25) }
     runDirectory.set(layout.projectDirectory.dir("run-26.3"))
 }
 

@@ -28,8 +28,11 @@ repositories {
     }
 }
 
+val buildJava = if (providers.gradleProperty("exactJava").isPresent) 21
+    else maxOf(21, JavaLanguageVersion.current().asInt())
+
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(buildJava)
     withSourcesJar()
 }
 

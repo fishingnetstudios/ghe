@@ -165,20 +165,50 @@ Paper isolates plugins by default. A declared plugin dependency can permit class
 
 ## Build and run the Warps example
 
-Install JDK 21 to build the library and host. Also install JDK 25 to run the pinned Paper 26.3 server. If Gradle cannot discover a JDK, set its location through `org.gradle.java.installations.paths`.
+Use a JDK supported by the Gradle wrapper and the selected Paper server. JDK 25 alone can build Ghe and Warps and run both servers. Both builds compile with `--release 21` to keep the Java API and bytecode compatible with Java 21.
+
+Each task uses the Gradle JVM's Java version when it meets the minimum. Otherwise Gradle looks for the minimum version as a separate toolchain. Set `JAVA_HOME` or the IDE's Gradle JVM to select a newer installed JDK. Check the daemon JVM with `.\gradlew.bat --version`.
 
 Set `GITHUB_ACTOR` and `GITHUB_TOKEN` for GitHub Packages, or install Config 2.0.1 into Maven Local from its matching source. Gradle also accepts the user properties `gpr.user` and `gpr.key`.
 
-From the Ghe root:
+From the Ghe root, publish the library before the first run and after changing Ghe. The independent Warps build reads this artifact from `build/repo`.
 
-```console
-./gradlew test publishAllPublicationsToLocalTestRepository
-./gradlew -p examples/warps shadowJar
-./gradlew -p examples/warps runServer
-./gradlew -p examples/warps runPaper26
+```powershell
+.\gradlew.bat test publishAllPublicationsToLocalTestRepository
 ```
 
-On Windows, use `gradlew.bat` with the same arguments. The host build reads the published artifact in `build/repo`. Each server has its own `run-*` directory under `examples/warps`.
+Choose one command from the table. Each task builds the shaded Warps JAR and starts Paper with its own working directory. On macOS or Linux, replace `.\gradlew.bat` with `./gradlew`.
+
+| Paper | Server JDK | PowerShell command from the Ghe root | Server directory |
+| --- | --- | --- | --- |
+| 1.21.4 | 21+ | `.\gradlew.bat -p examples/warps runServer` | `examples/warps/run-1.21.4` |
+| 26.3 build 277 | 25+ | `.\gradlew.bat -p examples/warps runPaper26` | `examples/warps/run-26.3` |
+
+### Start Paper 1.21.4 from a PowerShell prompt in `examples/warps/run-26.3`
+
+If the 26.3 server is running, enter `stop` in its console and wait for shutdown before reusing its port. From that directory, run
+
+```powershell
+..\..\..\gradlew.bat -p .. runServer
+```
+
+The wrapper is three levels up. `-p ..` selects the Warps build. The [runServer task](../examples/warps/build.gradle.kts) always uses the sibling `run-1.21.4` directory for its worlds, plugins, configuration and logs. Keep the two directories separate to avoid opening a newer world with an older server.
+
+On first startup, review the EULA linked in the selected server's `eula.txt`. If you agree, set `eula=true` there and rerun the command. Check `logs/latest.log` in that server directory for the Java and Paper versions, then connect with a matching client to `localhost` on the port in `server.properties`.
+
+### Check the exact compatibility targets
+
+For release verification, install JDKs 21 and 25 and pass `-PexactJava` to each build. This selects JDK 21 for compilation, tests and Paper 1.21.4, and JDK 25 for Paper 26.3. From the Ghe root, stop each server before starting the next.
+
+```powershell
+.\gradlew.bat -PexactJava test publishAllPublicationsToLocalTestRepository
+.\gradlew.bat -p examples/warps -PexactJava runServer
+.\gradlew.bat -p examples/warps -PexactJava runPaper26
+```
+
+If Gradle cannot discover the installations, append `"-Porg.gradle.java.installations.paths=C:\path\to\jdk-21,C:\path\to\jdk-25"` to each command using the actual JDK directories containing `bin\javac.exe`.
+
+### Try Warps in game
 
 Use `/warps` to list configured destinations, `/warps spawn` to travel and `/warps reload` to reload settings and translations. Set the destination world and coordinates in the generated `plugins/Warps/warps.yml` for your test world. Operators can use `/warps icon spawn` to render the configured item and give it a host-owned persistent warp key. The console reports load errors with their YAML paths. A failed edit leaves the previous settings active.
 
