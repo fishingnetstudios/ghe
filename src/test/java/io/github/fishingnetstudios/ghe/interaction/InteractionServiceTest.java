@@ -15,6 +15,7 @@ import io.github.fishingnetstudios.ghe.interaction.menu.Region;
 import java.util.concurrent.CompletableFuture;
 import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
+import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession.Address;
 import io.github.fishingnetstudios.ghe.interaction.menu.Metadata;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.Inventory;
@@ -28,6 +29,7 @@ import org.bukkit.event.inventory.InventoryType;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -278,6 +280,10 @@ class InteractionServiceTest {
             assertEquals(2, displayed[1].getAmount());
             session.refresh("pets:list");
             Region.Entry first = new Region.Entry("first", p -> new Stack(4), Metadata.EMPTY);
+            assertThrows(IllegalArgumentException.class, () -> session.removeEntry("pets:list", 0));
+            assertThrows(IllegalArgumentException.class, () -> session.removeEntry(new Address.Fixed(0)));
+            assertThrows(IllegalArgumentException.class, () -> session.removeEntry("pets:missing", "first"));
+            assertEquals(2, requests.size());
             requests.getLast().complete(new Region.Page(List.of(first), true));
             tasks.remove().run();
             click(service, 1);
@@ -285,7 +291,7 @@ class InteractionServiceTest {
             assertEquals(3, requests.size());
             requests.getLast().completeExceptionally(new IllegalArgumentException());
             tasks.remove().run();
-            assertEquals("first", session.address(0).key());
+            assertEquals(new Address.Keyed("pets:list", "first"), session.address(0));
             assertEquals(0, session.page("pets:list"));
             assertEquals(2, failures.size());
             click(service, 2);
@@ -293,12 +299,112 @@ class InteractionServiceTest {
             requests.get(3).complete(new Region.Page(List.of(), false));
             tasks.remove().run();
             assertEquals(7, displayed[2].getAmount());
-            assertEquals("first", session.address(0).key());
+            assertEquals(new Address.Keyed("pets:list", "first"), session.address(0));
             service.invalidate();
             requests.getLast().complete(new Region.Page(List.of(), false));
             tasks.remove().run();
             assertEquals(10, cancellations);
             assertEquals(2, failures.size());
+        }
+    }
+
+    @Test
+    void lazyRemovalUsesExactIdentityAndRejectsMismatchesBeforeMutation() {
+        for (boolean keyed : List.of(false, true)) {
+            try (InteractionService service = start()) {
+                Player player = menuViewer();
+                List<Address> removed = new ArrayList<>();
+                Region.Entry entry = new Region.Entry("01", p -> null, Metadata.EMPTY);
+                Region source = Region.lazy(keyed, 100, query ->
+                        CompletableFuture.completedFuture(new Region.Page(List.of(entry), false)))
+                        .loadingItem(frame -> new Stack(1));
+                MenuSession<String> session = Menu.<String>builder(Component.empty(), "L........")
+                        .cell('L', new Menu.Cell(p -> null, null, Metadata.EMPTY,
+                                new Menu.Rules(true, true, 64, item -> true), "pets:list", null))
+                        .region("pets:list", source)
+                        .recovery((p, address, stack) -> removed.add(address), (p, address, stack) -> false)
+                        .build().session();
+                Address expected = keyed ? new Address.Keyed("pets:list", "01") : new Address.Positional("pets:list", 0);
+                assertThrows(IllegalStateException.class, () -> session.removeEntry(expected));
+                service.open(player, (p, input) -> session, "", ignored -> fail());
+                tasks.remove().run();
+                Address saved = session.address(0);
+                assertEquals(expected, saved);
+                session.deposit(0, new Stack(1));
+                if (keyed) assertThrows(IllegalArgumentException.class, () -> session.removeEntry("pets:list", 1));
+                else assertThrows(IllegalArgumentException.class, () -> session.removeEntry("pets:list", "0"));
+                assertEquals(saved, session.address(0));
+                assertTrue(tasks.isEmpty());
+                assertTrue(removed.isEmpty());
+                session.removeEntry(saved);
+                assertNull(session.foreground(saved));
+                tasks.remove().run();
+                session.deposit(0, new Stack(2));
+                if (keyed) session.removeEntry("pets:list", "01");
+                else session.removeEntry("pets:list", 0);
+                tasks.remove().run();
+                assertEquals(List.of(expected, expected), removed);
+            }
+        }
+    }
+
+    private Player menuViewer() {
+        Player player = viewer();
+        view = proxy(InventoryView.class, (name, args) -> switch (name) {
+            case "getTopInventory" -> top;
+            case "getPlayer" -> player;
+            case "convertSlot" -> args[0];
+            default -> null;
+        });
+        return player;
+    }
+
+    @Test
+    void bulkRemovalAndCloseRecoverHiddenDepositsInNaturalOrder() {
+        try (InteractionService service = start()) {
+            Player player = menuViewer();
+            List<Address> removed = new ArrayList<>();
+            List<Address> overflow = new ArrayList<>();
+            List<Integer> returned = new ArrayList<>();
+            storage = proxy(PlayerInventory.class, (name, args) -> {
+                assertEquals("addItem", name);
+                ItemStack stack = ((ItemStack[]) args[0])[0];
+                returned.add(stack.getAmount());
+                HashMap<Integer, ItemStack> rest = new HashMap<>();
+                if (returned.size() > 1) rest.put(0, stack);
+                return rest;
+            });
+            Menu.Rules rules = new Menu.Rules(true, true, 64, item -> true);
+            Region.Entry z = new Region.Entry("z", p -> null, Metadata.EMPTY);
+            Region.Entry a = new Region.Entry("a", p -> null, Metadata.EMPTY);
+            MenuSession<String> session = Menu.<String>builder(Component.empty(), "KKF.F....")
+                    .cell('K', new Menu.Cell(p -> null, null, Metadata.EMPTY, rules, "pets:list", null))
+                    .cell('F', new Menu.Cell(p -> null, null, Metadata.EMPTY, rules, null, null))
+                    .region("pets:list", Region.eager(true, p -> List.of(z, a)))
+                    .recovery((p, address, stack) -> removed.add(address),
+                            (p, address, stack) -> overflow.add(address))
+                    .build().session();
+            service.open(player, (p, input) -> session, "", ignored -> fail());
+            Address first = session.address(1);
+            Address last = session.address(0);
+            session.background(first, new Stack(1));
+            session.deposit(0, new Stack(6));
+            session.deposit(1, new Stack(5));
+            session.filter("pets:list", entry -> false);
+            assertTrue(removed.isEmpty());
+            session.edit("pets:list", List::clear);
+            assertEquals(List.of(first, last), removed);
+            session.edit("pets:list", entries -> entries.addAll(List.of(z, a)));
+            session.filter("pets:list", entry -> true);
+            session.deposit(0, new Stack(6));
+            session.deposit(1, new Stack(5));
+            session.deposit(4, new Stack(4));
+            session.deposit(2, new Stack(2));
+            session.filter("pets:list", entry -> false);
+            service.end(player);
+            service.end(player);
+            assertEquals(List.of(2, 4, 5, 6), returned);
+            assertEquals(List.of(new Address.Fixed(4), first, last), overflow);
         }
     }
 

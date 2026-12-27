@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -29,10 +30,57 @@ import static com.google.common.base.Preconditions.*;
  * @since 0.1.0
  */
 public final class MenuSession<O> extends Session<O> implements InventoryHolder {
-    public record Address(String region, String key) {
-        public Address {
-            checkNotNull(region);
-            checkNotNull(key);
+    /**
+     * Logical identity within one menu. Fixed slots sort first, then region IDs in string order.
+     * Within a region, positions sort numerically before exact, case-sensitive entry keys.
+     * This order also governs bulk recovery, including hidden deposits.
+     * {@snippet :
+     * Address storage = new Address.Positional("pets:storage", 12);
+     * Address pet = new Address.Keyed("pets:list", "apple");
+     * }
+     * @since 0.1.0
+     */
+    public sealed interface Address extends Comparable<Address> {
+        /** Physical slot outside a region, numbered from zero. @since 0.1.0 */
+        record Fixed(int slot) implements Address {
+            public Fixed {
+                checkArgument(slot >= 0 && slot < 54, "Expected a menu slot from 0 to 53, got %s", slot);
+            }
+
+            @Override
+            public String region() { return ""; }
+        }
+
+        /** Absolute zero-based index before filtering or paging. @since 0.1.0 */
+        record Positional(String region, int index) implements Address {
+            public Positional {
+                Menu.key(region);
+                checkArgument(index >= 0, "Negative index %s in %s", index, region);
+            }
+        }
+
+        /** Stable provider key that follows an entry across reordering. @since 0.1.0 */
+        record Keyed(String region, String key) implements Address {
+            public Keyed {
+                Menu.key(region);
+                checkArgument(!checkNotNull(key, "key").isBlank(), "Missing key for %s", region);
+            }
+        }
+
+        /** Region ID, or the empty string for a fixed slot. @since 0.1.0 */
+        String region();
+
+        @Override
+        default int compareTo(Address other) {
+            checkNotNull(other, "other");
+            int byRegion = region().compareTo(other.region());
+            if (byRegion != 0) return byRegion;
+            return switch (this) {
+                case Fixed fixed -> Integer.compare(fixed.slot(), ((Fixed) other).slot());
+                case Positional position -> other instanceof Positional right
+                        ? Integer.compare(position.index(), right.index()) : -1;
+                case Keyed entry -> other instanceof Keyed right ? entry.key().compareTo(right.key()) : 1;
+            };
         }
     }
 
@@ -107,9 +155,10 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
         return cell == null || cell.region() == null ? null : region(cell.region()).at(slot);
     }
 
+    /** Resolves a physical slot, returning null for an unfilled region position. @since 0.1.0 */
     public @Nullable Address address(int slot) {
         Menu.Cell cell = cell(slot);
-        if (cell == null || cell.region() == null) return new Address("", Integer.toString(slot));
+        if (cell == null || cell.region() == null) return new Address.Fixed(slot);
         Pages.Position position = position(slot);
         return position == null ? null : position.address();
     }
@@ -125,7 +174,30 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
         region(id).edit(checkNotNull(change)::accept);
     }
 
-    public void removeEntry(String id, String key) { region(id).remove(checkNotNull(key)); }
+    /** Removes a lazy keyed entry by its exact provider ID. @since 0.1.0 */
+    public void removeEntry(String id, String key) { removeEntry(new Address.Keyed(id, key)); }
+
+    /** Removes a lazy positional entry by its absolute index. @since 0.1.0 */
+    public void removeEntry(String id, int index) { removeEntry(new Address.Positional(id, index)); }
+
+    /**
+     * On the owner, recover a permanently removed lazy entry and reload the current page.
+     * A saved address can identify a hidden deposit. Use {@link #edit} for eager regions.
+     * {@snippet :
+     * session.removeEntry("pets:storage", 12);
+     * session.removeEntry(new Address.Keyed("pets:list", "apple"));
+     * }
+     * @throws IllegalArgumentException for a fixed slot, unknown region or mismatched identity
+     * @throws IllegalStateException for an inactive session or eager region
+     * @since 0.1.0
+     */
+    public void removeEntry(Address address) {
+        checkNotNull(address, "address");
+        checkArgument(!(address instanceof Address.Fixed), "Fixed slots have no region");
+        Pages target = pages.get(address.region());
+        checkArgument(target != null, "Unknown region %s", address.region());
+        target.remove(address);
+    }
 
     public @Nullable ItemStack foreground(Address address) {
         return copy(contents.get(checkNotNull(address)));
@@ -362,12 +434,11 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
         }
     }
 
-    void removeMissing(String id, Set<String> keys) {
-        Set<Address> addresses = new java.util.HashSet<>(contents.keySet());
-        addresses.addAll(backgrounds.keySet());
-        for (Address address : addresses) {
-            if (id.equals(address.region()) && !keys.contains(address.key())) remove(address);
-        }
+    void removeMissing(String id, Set<Address> retained) {
+        List<Address> missing = Stream.concat(contents.keySet().stream(), backgrounds.keySet().stream())
+                .filter(address -> id.equals(address.region()) && !retained.contains(address))
+                .distinct().sorted().toList();
+        missing.forEach(this::remove);
     }
 
     void remove(Address address) {
@@ -411,7 +482,7 @@ public final class MenuSession<O> extends Session<O> implements InventoryHolder 
             if (owns(service(), player().getOpenInventory())) player().closeInventory();
         }
         if (!retain) {
-            for (Address address : List.copyOf(contents.keySet())) {
+            for (Address address : contents.keySet().stream().sorted().toList()) {
                 ItemStack stack = contents.remove(address);
                 if (stack == null) continue;
                 try {

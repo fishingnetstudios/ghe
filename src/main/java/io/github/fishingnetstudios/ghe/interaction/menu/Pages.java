@@ -1,5 +1,6 @@
 package io.github.fishingnetstudios.ghe.interaction.menu;
 
+import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession.Address;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,12 +13,12 @@ import static com.google.common.base.Preconditions.*;
 
 /** Per-viewer page mapping. An absent lazy entry conveys no ownership information. */
 final class Pages {
-    record Position(MenuSession.Address address, Region.Entry entry) {}
+    record Position(Address address, Region.Entry entry) {}
     private final MenuSession<?> owner;
     private final String id;
     private final Region source;
     private final List<Integer> slots = new ArrayList<>();
-    private final Map<Integer, String> known = new HashMap<>();
+    private final Map<Integer, Address> known = new HashMap<>();
     private List<Region.Entry> all = List.of();
     private List<Position> visible = List.of();
     private Predicate<Region.Entry> filter = entry -> true;
@@ -61,10 +62,8 @@ final class Pages {
         }
     }
 
-    private String identity(Region.Entry entry, int index) {
-        if (!source.keyed) return Integer.toString(index);
-        checkArgument(!entry.key().isBlank(), "Missing key for %s", id);
-        return entry.key();
+    private Address identity(Region.Entry entry, int index) {
+        return source.keyed ? new Address.Keyed(id, entry.key()) : new Address.Positional(id, index);
     }
 
     void replace(List<Region.Entry> entries) {
@@ -86,13 +85,13 @@ final class Pages {
     private void update(List<Region.Entry> entries, Predicate<Region.Entry> predicate, boolean authoritative) {
         checkState(source.eager != null, "Lazy regions use refresh and explicit removal");
         List<Region.Entry> candidate = List.copyOf(entries);
-        Set<String> keys = new HashSet<>();
+        Set<Address> addresses = new HashSet<>();
         List<Position> matches = new ArrayList<>();
         for (int i = 0; i < candidate.size(); i++) {
             Region.Entry entry = candidate.get(i);
-            String key = identity(entry, i);
-            checkArgument(keys.add(key), "Duplicate region key %s", key);
-            if (predicate.test(entry)) matches.add(new Position(new MenuSession.Address(id, key), entry));
+            Address address = identity(entry, i);
+            checkArgument(addresses.add(address), "Duplicate region key %s", entry.key());
+            if (predicate.test(entry)) matches.add(new Position(address, entry));
         }
         int capacity = slots.size();
         int selected = Math.min(page, Math.max(0, matches.size() - 1) / capacity);
@@ -104,18 +103,20 @@ final class Pages {
         page = selected;
         next = end < matches.size();
         ready = true;
-        if (authoritative) owner.removeMissing(id, keys);
+        if (authoritative) owner.removeMissing(id, addresses);
         owner.render();
     }
 
-    void remove(String key) {
+    void remove(Address address) {
+        checkArgument(source.keyed == (address instanceof Address.Keyed),
+                "Region %s requires %s", id, source.keyed ? "a string key" : "an absolute index");
         checkState(source.lazy != null, "Use edit for eager content");
         checkState(owner.active(), "Expected active menu for lazy removal");
         stop();
         known.clear();
         visible = List.of();
         ready = false;
-        owner.remove(new MenuSession.Address(id, key));
+        owner.remove(address);
         load(page);
     }
 
@@ -181,16 +182,16 @@ final class Pages {
         int capacity = slots.size();
         checkArgument(result.entries().size() <= capacity, "Too many entries for %s", id);
         int start = Math.multiplyExact(requested, capacity);
-        Map<Integer, String> updated = new HashMap<>(known);
+        Map<Integer, Address> updated = new HashMap<>(known);
         for (int i = 0; i < capacity; i++) updated.remove(start + i);
-        Set<String> keys = new HashSet<>(updated.values());
+        Set<Address> addresses = new HashSet<>(updated.values());
         List<Position> entries = new ArrayList<>();
         for (Region.Entry entry : result.entries()) {
-            int index = start + entries.size();
-            String key = identity(entry, index);
-            checkArgument(keys.add(key), "Duplicate key %s in %s", key, id);
-            updated.put(index, key);
-            entries.add(new Position(new MenuSession.Address(id, key), entry));
+            int index = Math.addExact(start, entries.size());
+            Address address = identity(entry, index);
+            checkArgument(addresses.add(address), "Duplicate key %s in %s", entry.key(), id);
+            updated.put(index, address);
+            entries.add(new Position(address, entry));
         }
         stop();
         known.clear();

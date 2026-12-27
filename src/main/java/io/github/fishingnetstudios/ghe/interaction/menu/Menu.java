@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -68,8 +69,10 @@ public final class Menu<O> {
         return "ghe:next-page".equals(action) || "ghe:previous-page".equals(action);
     }
 
+    private static final Pattern KEY = Pattern.compile("[a-z0-9._-]+:[a-z0-9/._-]+");
+
     static void key(String name) {
-        checkArgument(checkNotNull(name).matches("[a-z0-9._-]+:[a-z0-9/._-]+"),
+        checkArgument(KEY.matcher(checkNotNull(name)).matches(),
                 "Expected explicit lowercase namespace:path, got %s", name);
     }
 

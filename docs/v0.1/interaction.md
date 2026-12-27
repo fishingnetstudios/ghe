@@ -462,6 +462,8 @@ Use `transactions(before, after, blocked)` to veto proposed movement, observe co
 
 Recovery includes hidden deposits. Register `recovery(removed, overflow)` to handle permanently removed logical slots and excess stacks. Return true only when the host accepts the entire stack supplied to that callback.
 
+Closing a menu, suspending it without retention and removing several missing entries in one update all process deposits in [natural address order](#86-logical-slots-and-independent-regions). If only one slot is free and two unstackable items need it, the item from fixed slot 2 gets the space before the one from fixed slot 10. This order applies within each menu.
+
 - Removing an occupied entry offers the stack to `removed` first. Returning false starts normal recovery.
 - Normal recovery puts as much as possible in the player's inventory. If 12 of 16 diamonds fit, `overflow` receives four. Ghe drops unclaimed excess at the player.
 
@@ -471,6 +473,16 @@ Recovery includes hidden deposits. Register `recovery(removed, overflow)` to han
 ### 8.6 Logical slots and independent regions
 
 A physical slot is the numbered position the viewer clicked. A logical address identifies the contents behind it. Use `click.slot()` for layout-specific behavior and `click.address()` for item operations that must survive page changes.
+
+`MenuSession.Address` is a sealed interface with three records. Replace the old two-string constructor with the record that describes the slot.
+
+| Address | Identity |
+| --- | --- |
+| `new Address.Fixed(2)` | Zero-based physical slot outside a region. Its region ID is the empty string. |
+| `new Address.Positional("pets:storage", 12)` | Absolute index 12 before filtering and paging. |
+| `new Address.Keyed("pets:list", "01")` | Exact provider key. The entry keeps its identity when moved. Keys `"01"` and `"1"` are distinct. |
+
+Use `slot()`, `index()` or `key()` on the corresponding record. Natural ordering puts fixed slots first in numeric order, then compares region IDs using Java string order. Within one region, positional addresses precede keyed addresses. Indices compare numerically and keys compare as case-sensitive strings. Two addresses compare as zero exactly when they are equal. Changing the visible sort order leaves this ordering unchanged.
 
 ```yaml
 title: "Pet catalog"
@@ -511,6 +523,16 @@ An unused position on a partial page has no logical address and accepts no depos
 | `Region.lazy(keyed, timeoutTicks, provider)` | Return a `CompletionStage<Region.Page>` for the request's viewer UUID, zero-based page and capacity. Supply entries and `hasNext`. Signal permanent removal explicitly with `session.removeEntry`. |
 
 Call `session.refresh(id)` to fetch the current data again. A lazy provider should return promptly, do blocking work on detached data and leave item creation to the entry renderer on the main thread.
+
+When the provider permanently removes a lazy entry, call one of these forms on the active session. Ghe recovers any deposit at that address and reloads the current page.
+
+```java
+session.removeEntry("pets:storage", 12);  // Absolute index
+session.removeEntry("pets:list", "12");   // Exact key
+session.removeEntry(savedAddress);        // A region address saved from an earlier click
+```
+
+Migrate positional calls from decimal strings to integers. A fixed address, unknown region, mismatched identity, eager region or inactive session fails before the page or pending request changes. Use `edit` for eager regions.
 
 While loading, the previous page stays visible. Ghe freezes that region's content and controls, including editable slots. Its navigation buttons cycle through colored glass together. Other regions stay usable. Customize the animation in Java with `Region.loadingItem(frame -> ...)`.
 

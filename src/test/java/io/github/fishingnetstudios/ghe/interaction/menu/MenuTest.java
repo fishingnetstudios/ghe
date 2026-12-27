@@ -8,12 +8,15 @@ import io.github.fishingnetstudios.ghe.config.adapter.GheAdapters;
 import io.github.fishingnetstudios.ghe.config.model.MenuConfig;
 import io.github.fishingnetstudios.ghe.config.model.TextPromptConfig;
 import io.github.fishingnetstudios.ghe.interaction.Medium;
+import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession.Address;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
@@ -85,6 +88,39 @@ class MenuTest {
     }
 
     @Test
+    void naturalOrderAgreesWithIdentityAcrossAddressKinds() {
+        List<Address> ordered = List.of(new Address.Fixed(2), new Address.Fixed(10),
+                new Address.Keyed("pets:a", "z"), new Address.Positional("pets:b", 2),
+                new Address.Positional("pets:b", 10), new Address.Keyed("pets:b", "01"),
+                new Address.Keyed("pets:b", "1"), new Address.Keyed("pets:b", "Cat"),
+                new Address.Keyed("pets:b", "cat"));
+        TreeSet<Address> sorted = new TreeSet<>(ordered.reversed());
+        assertEquals(ordered, List.copyOf(sorted));
+        assertEquals(new HashSet<>(ordered), sorted);
+        for (int i = 0; i < ordered.size(); i++) {
+            Address left = ordered.get(i);
+            for (int j = 0; j < ordered.size(); j++) {
+                Address right = ordered.get(j);
+                assertEquals(Integer.compare(i, j), Integer.signum(left.compareTo(right)));
+                assertEquals(left.equals(right), left.compareTo(right) == 0);
+            }
+        }
+        assertFalse(sorted.add(new Address.Keyed("pets:b", "01")));
+        assertFalse(sorted.add(new Address.Fixed(10)));
+        assertFalse(sorted.add(new Address.Positional("pets:b", 2)));
+    }
+
+    @Test
+    void invalidAddressesAreRejectedAtConstruction() {
+        assertThrows(IllegalArgumentException.class, () -> new Address.Fixed(-1));
+        assertThrows(IllegalArgumentException.class, () -> new Address.Fixed(54));
+        assertThrows(IllegalArgumentException.class, () -> new Address.Positional("pets:list", -1));
+        assertThrows(IllegalArgumentException.class, () -> new Address.Positional("list", 0));
+        assertThrows(IllegalArgumentException.class, () -> new Address.Keyed("Pets:list", "apple"));
+        assertThrows(IllegalArgumentException.class, () -> new Address.Keyed("pets:list", " "));
+    }
+
+    @Test
     void independentKeyedAndPositionalRegions() {
         Region.Entry apple = new Region.Entry("apple", player -> null, Metadata.EMPTY);
         Region.Entry pear = new Region.Entry("pear", player -> null, Metadata.EMPTY);
@@ -98,10 +134,16 @@ class MenuTest {
         MenuSession<String> session = menu.session();
         session.edit("pets:key", entries -> entries.addAll(List.of(apple, pear, lime)));
         session.edit("pets:index", entries -> entries.add(apple));
-        assertEquals("0", session.address(2).key());
-        MenuSession.Address first = session.address(0);
+        assertEquals(new Address.Fixed(3), session.address(3));
+        assertThrows(IllegalStateException.class, () -> session.removeEntry("pets:key", "apple"));
+        assertEquals(new Address.Positional("pets:index", 0), session.address(2));
+        session.edit("pets:index", entries -> entries.add(pear));
+        session.filter("pets:index", entry -> entry == pear);
+        assertEquals(new Address.Positional("pets:index", 1), session.address(2));
+        session.filter("pets:index", entry -> true);
+        Address first = session.address(0);
         session.filter("pets:key", entry -> entry != apple);
-        assertEquals("pear", session.address(0).key());
+        assertEquals(new Address.Keyed("pets:key", "pear"), session.address(0));
         session.edit("pets:key", entries -> entries.addFirst(entries.removeLast()));
         session.filter("pets:key", entry -> true);
         assertEquals(first, session.address(1));
@@ -110,7 +152,7 @@ class MenuTest {
         assertNull(menu.session().address(0));
         session.edit("pets:key", List::clear);
         assertNull(session.address(0));
-        assertEquals("0", session.address(2).key());
+        assertEquals(new Address.Positional("pets:index", 0), session.address(2));
     }
 
     @Test
