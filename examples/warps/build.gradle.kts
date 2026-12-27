@@ -2,6 +2,9 @@ import xyz.jpenilla.runpaper.task.RunServer
 
 plugins {
     java
+    pmd
+    jacoco
+    id("com.diffplug.spotless") version "8.12.0"
     id("com.gradleup.shadow") version "9.4.1"
     id("xyz.jpenilla.run-paper") version "3.1.0"
 }
@@ -52,6 +55,34 @@ tasks.shadowJar {
     relocate("io.github.fishingnetstudios.ghe", "example.warps.lib.ghe")
     relocate("io.github.fishingnetstudios.config", "example.warps.lib.config")
     relocate("org.jetbrains.annotations", "example.warps.lib.annotations")
+}
+
+pmd {
+    toolVersion = "7.30.0"
+    ruleSets = listOf("category/java/bestpractices.xml")
+    isIgnoreFailures = true
+}
+
+spotless {
+    java {
+        googleJavaFormat("2.0.0").style("GOOGLE").reflowLongStrings().formatJavadoc(false)
+        formatAnnotations()
+    }
+}
+
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+tasks.test {
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+    }
 }
 
 tasks.processResources {

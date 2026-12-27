@@ -1,6 +1,9 @@
 plugins {
     `java-library`
     `maven-publish`
+    pmd
+    jacoco
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = "io.github.fishingnetstudios.ghe"
@@ -45,8 +48,33 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+pmd {
+    toolVersion = "7.30.0"
+    ruleSets = listOf("category/java/bestpractices.xml")
+    isIgnoreFailures = true
+}
+
+spotless {
+    java {
+        googleJavaFormat("2.0.0").style("GOOGLE").reflowLongStrings().formatJavadoc(false)
+        formatAnnotations()
+    }
+}
+
+jacoco {
+    toolVersion = "0.8.16"
+}
+
 tasks.test {
     useJUnitPlatform()
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+    }
 }
 
 publishing {
