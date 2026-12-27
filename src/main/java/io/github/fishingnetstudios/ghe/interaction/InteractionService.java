@@ -373,7 +373,7 @@ public final class InteractionService implements AutoCloseable, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void signOpened(PlayerOpenSignEvent event) {
-        TextPromptSession active = prompt(event.getPlayer());
+        TextPromptSession active = TextPromptSession.activeFor(this, event.getPlayer());
         if (active != null && (event.getSide() != Side.FRONT
                 || !(active instanceof SignPromptSession sign)
                 || !sign.matches(Position.block(event.getSign().getLocation())))) {
@@ -384,7 +384,7 @@ public final class InteractionService implements AutoCloseable, Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void signChanged(SignChangeEvent event) {
         if (prompts.signs != null || event.getSide() != Side.FRONT) return;
-        TextPromptSession active = prompt(event.getPlayer());
+        TextPromptSession active = TextPromptSession.activeFor(this, event.getPlayer());
         if (!(active instanceof SignPromptSession sign)
                 || !sign.matches(Position.block(event.getBlock().getLocation()))) return;
         event.setCancelled(true);
@@ -438,14 +438,8 @@ public final class InteractionService implements AutoCloseable, Listener {
         }
     }
 
-    TextPromptSession prompt(Player player) {
-        Session<?> session = current(player);
-        return session instanceof TextPromptSession active && active.active() ? active : null;
-    }
-
-    void capture(ChatPromptSession prompt) {
-        long count = prompt.openCount();
-        chat.put(prompt.player(), message -> prompt.dispatch(count, () -> prompt.answer(message)));
+    void registerChatReply(Player player, Consumer<String> reply) {
+        chat.put(checkNotNull(player, "player"), checkNotNull(reply, "reply"));
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -461,13 +455,13 @@ public final class InteractionService implements AutoCloseable, Listener {
     /** Routes a host command's token and greedy text argument. @since 0.1.0 */
     public boolean reply(Player player, String token, String text) {
         checkState(plugin.getServer().isPrimaryThread(), "Reply on main thread");
-        TextPromptSession prompt = prompt(checkNotNull(player, "player"));
+        TextPromptSession prompt = TextPromptSession.activeFor(this, checkNotNull(player, "player"));
         return prompt instanceof CommandPromptSession command && command.reply(checkNotNull(token, "token"), checkNotNull(text, "text"));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void book(PlayerEditBookEvent event) {
-        TextPromptSession active = prompt(event.getPlayer());
+        TextPromptSession active = TextPromptSession.activeFor(this, event.getPlayer());
         if (active instanceof BookPromptSession book) book.book(event);
     }
 }

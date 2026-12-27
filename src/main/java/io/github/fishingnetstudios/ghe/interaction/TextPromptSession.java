@@ -3,6 +3,8 @@ package io.github.fishingnetstudios.ghe.interaction;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPrompt;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
 import static com.google.common.base.Preconditions.*;
 
@@ -16,6 +18,11 @@ abstract class TextPromptSession extends Session<String> {
         maxLength = prompt.maxLength();
         timeoutTicks = prompt.timeoutTicks();
         checkArgument(initial.length() <= maxLength, "Initial text too long");
+    }
+
+    static @Nullable TextPromptSession activeFor(InteractionService service, Player player) {
+        Session<?> session = service.current(player);
+        return session instanceof TextPromptSession prompt && prompt.active() ? prompt : null;
     }
 
     @Override

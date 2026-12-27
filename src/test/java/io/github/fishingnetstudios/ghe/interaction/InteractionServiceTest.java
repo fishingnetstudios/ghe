@@ -192,6 +192,22 @@ class InteractionServiceTest {
     }
 
     @Test
+    void endingChatPromptRemovesCaptureAndActiveLookup() {
+        try (InteractionService service = start()) {
+            Player player = viewer();
+            Flow<String, String> flow = new TextPromptSelector(List.of(
+                    new ChatPrompt(List.of(), 32, 200))).bind(service, null);
+            service.open(player, flow, "", ignored -> fail("Forced end invoked completion"));
+            assertInstanceOf(ChatPromptSession.class, TextPromptSession.activeFor(service, player));
+            service.end(player);
+            assertNull(TextPromptSession.activeFor(service, player));
+            AsyncChatEvent event = chat(player, "ordinary chat");
+            service.onChat(event);
+            assertFalse(event.isCancelled());
+        }
+    }
+
+    @Test
     void chatCaptureIsSingleUseAndStaleDeliveryCannotAnswerANewPrompt() {
         try (InteractionService service = start()) {
             Player player = viewer();

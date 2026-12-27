@@ -2,7 +2,6 @@ package io.github.fishingnetstudios.ghe.interaction;
 
 import io.github.fishingnetstudios.ghe.interaction.text.ChatPrompt;
 
-
 final class ChatPromptSession extends TextPromptSession {
     private final ChatPrompt prompt;
 
@@ -13,7 +12,8 @@ final class ChatPromptSession extends TextPromptSession {
 
     @Override
     void show() {
-        service().capture(this);
+        long count = openCount();
+        service().registerChatReply(player(), message -> dispatch(count, () -> answer(message)));
         sendInstructions(prompt.messages());
     }
 }

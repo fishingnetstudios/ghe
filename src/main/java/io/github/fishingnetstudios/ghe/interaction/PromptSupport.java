@@ -75,7 +75,8 @@ final class PromptSupport {
 
         void receive(InteractionService service, Event input) {
             Player player = ((org.bukkit.event.player.PlayerEvent) input).getPlayer();
-            if (!(service.prompt(player) instanceof SignPromptSession prompt) || call(side, input) != Side.FRONT
+            if (!(TextPromptSession.activeFor(service, player) instanceof SignPromptSession prompt)
+                    || call(side, input) != Side.FRONT
                     || !prompt.matches((BlockPosition) call(position, input))) return;
             ((Cancellable) input).setCancelled(true);
             prompt.sign(((List<?>) call(lines, input)).stream().map(Component.class::cast).toList());
