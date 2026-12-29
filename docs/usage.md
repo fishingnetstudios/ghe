@@ -1,6 +1,6 @@
 # Using Ghe in a Paper plugin
 
-This guide follows the [current design](design.md). Ghe builds with Gradle Kotlin DSL and publishes Maven-compatible artifacts as `io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT`.
+This guide follows the [current design](design.md). Ghe builds with Gradle Kotlin DSL and publishes Maven-compatible artifacts as `io.github.fishingnetstudios.ghe:ghe:0.1.1-SNAPSHOT`.
 
 The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin entry point and all gameplay decisions. Choose either a shared installation or an embedded copy per host.
 
@@ -8,7 +8,7 @@ The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin
 
 Install `ghe-<version>-plugin.jar` once in the server's `plugins/` directory. It declares Ghe through `plugin.yml` and supplies Ghe and Config in their original packages. The ordinary Maven library remains available for compilation and embedding.
 
-Using the repositories below, change your Gradle dependency to `compileOnly("io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT")` or use Maven scope `provided`. Compile against the installed release. Remove Ghe and Config from your shading and relocation rules, including direct runtime dependencies. Declare a required server dependency in the host's `paper-plugin.yml`.
+Using the repositories below, change your Gradle dependency to `compileOnly("io.github.fishingnetstudios.ghe:ghe:0.1.1-SNAPSHOT")` or use Maven scope `provided`. Compile against the installed release. Remove Ghe and Config from your shading and relocation rules, including direct runtime dependencies. Declare a required server dependency in the host's `paper-plugin.yml`.
 
 ```yaml
 dependencies:
@@ -115,7 +115,7 @@ Declare Ghe as `implementation` and Paper API as `compileOnly`. The Warps build 
 
 ```kotlin
 dependencies {
-    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT")
+    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.1-SNAPSHOT")
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
 }
 

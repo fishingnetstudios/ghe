@@ -12,7 +12,7 @@ Ghe provides typed YAML configuration, translations, inventory menus and text pr
 
 Target Java 21 and Paper 1.21.4 or later. [Use the standalone Ghe plugin](docs/usage.md#use-standalone-ghe) to share one installation across hosts. To embed a private copy, bundle Ghe and its resolved dependencies in your plugin JAR with [Gradle Shadow](docs/usage.md#gradle-hosts) or [Maven Shade](docs/usage.md#shade-the-host-jar). Leave Paper, Adventure and Guava on the server.
 
-Choose a Ghe version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages/) and use it in the Gradle or Maven example below. The examples use `0.1.0-SNAPSHOT`.
+Choose a Ghe version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages/) and use it in the Gradle or Maven example below. The examples use `0.1.1-SNAPSHOT`.
 
 Use a GitHub personal access token (classic) with `read:packages` and access to Ghe. Keep credentials out of source control.
 
@@ -35,7 +35,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT")
+    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.1-SNAPSHOT")
 }
 ```
 
@@ -62,7 +62,7 @@ Merge these entries into your plugin's `pom.xml`. Keep the Paper API dependency 
     <dependency>
         <groupId>io.github.fishingnetstudios.ghe</groupId>
         <artifactId>ghe</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.1-SNAPSHOT</version>
     </dependency>
 </dependencies>
 ```
