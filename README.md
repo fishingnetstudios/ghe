@@ -10,7 +10,7 @@ Ghe provides typed YAML configuration, translations, inventory menus and text pr
 
 ## Add Ghe to a Paper plugin
 
-Target Java 21 and Paper 1.21.4 or later. Bundle Ghe and its resolved dependencies in your plugin JAR with [Gradle Shadow](docs/usage.md#gradle-hosts) or [Maven Shade](docs/usage.md#shade-the-host-jar). Leave Paper, Adventure and Guava on the server.
+Target Java 21 and Paper 1.21.4 or later. [Use the standalone Ghe plugin](docs/usage.md#use-standalone-ghe) to share one installation across hosts. To embed a private copy, bundle Ghe and its resolved dependencies in your plugin JAR with [Gradle Shadow](docs/usage.md#gradle-hosts) or [Maven Shade](docs/usage.md#shade-the-host-jar). Leave Paper, Adventure and Guava on the server.
 
 Choose a Ghe version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages/) and use it in the Gradle or Maven example below. The examples use `0.1.0-SNAPSHOT`.
 
@@ -83,7 +83,14 @@ Set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to your token. Add
 
 ## Download Warps
 
-Download the compiled [Warps example plugin](https://github.com/fishingnetstudios/ghe/releases) from GitHub Releases. Choose the `warps-<version>-all.jar` asset, place it in your Paper server’s `plugins/` directory and restart the server. Run `/warps` in game to browse destinations.
+Choose one Warps variant from the [same GitHub release](https://github.com/fishingnetstudios/ghe/releases). Place the listed files in `plugins/` and restart Paper.
+
+| Mode | Files to install |
+| --- | --- |
+| Embedded | `warps-<version>-all.jar` |
+| Standalone | `ghe-<version>-plugin.jar` and `warps-<version>-standalone.jar` |
+
+Both variants use the plugin name Warps and the same data folder. Remove the previous Warps JAR when switching modes. Run `/warps` in game to browse destinations.
 
 ## Sponsoring
 

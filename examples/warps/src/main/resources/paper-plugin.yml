@@ -13,3 +13,4 @@ permissions:
     default: op
   warps.reload:
     default: op
+${dependencies}

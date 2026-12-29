@@ -2,6 +2,7 @@ package io.github.fishingnetstudios.ghe.interaction;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.github.fishingnetstudios.ghe.interaction.internal.SharedViewers;
 import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession.Address;
@@ -76,6 +77,35 @@ class InteractionServiceTest {
                   case "toString" -> type.getSimpleName();
                   default -> calls.apply(method.getName(), args);
                 }));
+  }
+
+  @Test
+  void standaloneHostsClaimBeforeFlowCreationAndReleaseOnClose() {
+    SharedViewers.enable();
+    try (InteractionService first = start();
+        InteractionService second = start()) {
+      Player player = viewer();
+      List<InvocationResult<String>> results = new ArrayList<>();
+      Flow<String, String> idle = (viewer, input) -> Session.of(step -> {});
+      Flow<String, String> opening =
+          (viewer, input) -> {
+            second.open(viewer, idle, input, results::add);
+            return Session.of(step -> {});
+          };
+      first.open(player, opening, "", ignored -> fail());
+      second.open(player, idle, "", results::add);
+      InvocationResult<String> busy =
+          new InvocationResult.Interrupted<>(InterruptionReason.STACK_OCCUPIED);
+      assertEquals(List.of(busy, busy), results);
+      Player other = viewer();
+      second.open(other, idle, "", ignored -> fail());
+      first.close();
+      second.open(player, idle, "", ignored -> fail());
+      assertNotNull(second.current(player));
+      assertNotNull(second.current(other));
+    } finally {
+      SharedViewers.disable();
+    }
   }
 
   private InteractionService start() {

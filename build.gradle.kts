@@ -51,6 +51,26 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// Keep the server entry point and descriptor out of the published Java component.
+val plugin = sourceSets.create("plugin") {
+    compileClasspath += sourceSets.main.get().output + configurations.compileClasspath.get()
+}
+
+tasks.named<ProcessResources>(plugin.processResourcesTaskName) {
+    inputs.property("version", project.version)
+    filesMatching("plugin.yml") { expand("version" to project.version) }
+}
+
+val pluginJar = tasks.register<Jar>("pluginJar") {
+    archiveClassifier = "plugin"
+    from(plugin.output, sourceSets.main.get().output)
+    from(configurations.runtimeClasspath.map { files -> files.map { zipTree(it) } }) {
+        exclude("META-INF/MANIFEST.MF", "**/module-info.class", "module-info.class")
+    }
+}
+
+tasks.assemble { dependsOn(pluginJar) }
+
 pmd {
     toolVersion = "7.30.0"
     ruleSets = listOf("category/java/bestpractices.xml")
@@ -59,6 +79,7 @@ pmd {
 
 spotless {
     java {
+        target("src/*/java/**/*.java")
         googleJavaFormat("2.0.0").style("GOOGLE").reflowLongStrings().formatJavadoc(false)
         formatAnnotations()
     }

@@ -1,0 +1,4 @@
+name: Ghe
+main: io.github.fishingnetstudios.ghe.proxy.GhePlugin
+version: '${version}'
+api-version: '1.21.4'

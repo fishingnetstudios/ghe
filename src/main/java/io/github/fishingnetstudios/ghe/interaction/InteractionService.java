@@ -2,6 +2,7 @@ package io.github.fishingnetstudios.ghe.interaction;
 
 import static com.google.common.base.Preconditions.*;
 
+import io.github.fishingnetstudios.ghe.interaction.internal.SharedViewers;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
 import io.github.fishingnetstudios.ghe.interaction.text.BookPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.ChatPrompt;
@@ -94,6 +95,7 @@ public final class InteractionService implements AutoCloseable, Listener {
   /**
    * Start a root for an online viewer on the main thread. Reentrant requests wait in FIFO order.
    * Admission failures, including an occupied stack, reach the completion handler as interruptions.
+   * In standalone mode an occupied stack in another dependent host also returns STACK_OCCUPIED.
    * Forced termination discards outstanding requests and callbacks.
    * @since 0.1.0
    */
@@ -123,7 +125,7 @@ public final class InteractionService implements AutoCloseable, Listener {
           } else if (!player.isOnline() || player != queue.player) {
             notifyRoot.accept(
                 new InvocationResult.Interrupted<>(InterruptionReason.VIEWER_OFFLINE));
-          } else if (!queue.stack.isEmpty()) {
+          } else if (!queue.stack.isEmpty() || !SharedViewers.claim(queue.id, queue)) {
             notifyRoot.accept(
                 new InvocationResult.Interrupted<>(InterruptionReason.STACK_OCCUPIED));
           } else {
@@ -163,6 +165,7 @@ public final class InteractionService implements AutoCloseable, Listener {
 
   void release(PlayerQueue queue) {
     queues.remove(queue.id, queue);
+    SharedViewers.release(queue.id, queue);
   }
 
   Session<?> current(Player player) {

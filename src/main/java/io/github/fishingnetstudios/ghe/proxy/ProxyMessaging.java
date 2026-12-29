@@ -56,8 +56,9 @@ import org.jetbrains.annotations.Nullable;
  * and expiry completes the future exceptionally with {@link TimeoutException}. An explicit
  * player binds a request to that local session. Other requests may wait for a local carrier.
  * Canceling before dispatch suppresses the send. Once committed, a send may still take effect.
- * Future continuations have no guaranteed Paper thread. Keep overlapping queries on the
- * same service because independent channel users can receive indistinguishable replies.
+ * Future continuations have no guaranteed Paper thread. Standalone hosts share reply
+ * reservations. A competing host gets an exceptional future (IllegalStateException)
+ * when no distinct carrier is available. Embedded copies cannot coordinate replies.
  * A sent query that expires retains its reply reservation until a matching late reply
  * arrives or the carrier disconnects. Later queries can wait or use another carrier.
  *
@@ -83,10 +84,12 @@ public final class ProxyMessaging implements AutoCloseable {
   private final Duration timeout;
   private final PluginMessageListener receiver = this::receive;
   private final SessionListener sessions = new SessionListener();
-  private final Object lock = new Object();
+  private static volatile @Nullable Replies shared;
+  private final Replies lock;
+  private final boolean standalone;
   private final Set<Request<?>> requests = new LinkedHashSet<>();
   // Player identity distinguishes reconnects with the same UUID.
-  private final Map<Player, Map<ReplyKey, Slot>> replies = new IdentityHashMap<>();
+  private final Map<Player, Map<ReplyKey, Slot>> replies;
   private final Map<String, List<ForwardSubscription>> subscriptions = new HashMap<>();
 
   private boolean closed;
@@ -100,6 +103,10 @@ public final class ProxyMessaging implements AutoCloseable {
     this.messenger = server.getMessenger();
     this.timer = server.getAsyncScheduler();
     this.timeout = timeout;
+    Replies provider = shared;
+    standalone = provider != null;
+    lock = standalone ? provider : new Replies();
+    replies = lock.replies;
   }
 
   /**
@@ -615,6 +622,10 @@ public final class ProxyMessaging implements AutoCloseable {
       }
       if (carrier != null) {
         dispatch(request, carrier);
+      } else if (standalone
+          && !online.isEmpty()
+          && online.stream().allMatch(player -> conflict(request, player))) {
+        fail(request, conflictError(request));
       }
     }
   }
@@ -628,12 +639,32 @@ public final class ProxyMessaging implements AutoCloseable {
     }
   }
 
-  private void dispatch(Request<?> request, Player player) {
+  private boolean conflict(Request<?> request, Player player) {
     synchronized (lock) {
-      if (request.assigned || !requests.contains(request) || !available(request, player)) {
-        return;
+      Map<ReplyKey, Slot> slots = replies.get(player);
+      Slot slot = slots == null || request.key == null ? null : slots.get(request.key);
+      return slot != null && slot.owner != this;
+    }
+  }
+
+  private static IllegalStateException conflictError(Request<?> request) {
+    return new IllegalStateException("Proxy reply reserved by another host: " + request.key);
+  }
+
+  private void dispatch(Request<?> request, Player player) {
+    boolean occupied;
+    synchronized (lock) {
+      if (request.assigned || !requests.contains(request)) return;
+      occupied = !available(request, player);
+      if (occupied) {
+        if (!conflict(request, player)) return;
+      } else {
+        request.assigned = true;
       }
-      request.assigned = true;
+    }
+    if (occupied) {
+      fail(request, conflictError(request));
+      return;
     }
     try {
       if (server.isOwnedByCurrentRegion(player)) {
@@ -682,6 +713,7 @@ public final class ProxyMessaging implements AutoCloseable {
         if (!requests.contains(request) || request.future.isDone() || request.remaining() <= 0) {
           return;
         }
+        if (conflict(request, player)) throw conflictError(request);
         if (!available(request, player)) {
           request.assigned = false;
           return;
@@ -691,7 +723,7 @@ public final class ProxyMessaging implements AutoCloseable {
           request.carrier = player;
           replies
               .computeIfAbsent(player, ignored -> new HashMap<>())
-              .put(request.key, new Slot(request));
+              .put(request.key, new Slot(this, request));
         }
       }
       player.sendPluginMessage(host, CHANNEL, request.bytes);
@@ -742,60 +774,11 @@ public final class ProxyMessaging implements AutoCloseable {
       Reply<?> reply = ProxyProtocol.reply(command);
       if (reply == null) {
         receiveForward(command, input);
-      } else {
-        receiveReply(player, reply.readKey(input), reply, input);
+      } else if (!standalone) {
+        lock.receiveReply(player, reply.readKey(input), reply, input);
       }
     } catch (IOException | IllegalArgumentException exception) {
       host.getLogger().log(Level.FINE, "Discarded malformed BungeeCord plugin message", exception);
-    }
-  }
-
-  private void receiveReply(Player player, ReplyKey key, Reply<?> reply, DataInputStream input)
-      throws IOException {
-    Slot slot;
-    Request<?> request;
-    synchronized (lock) {
-      Map<ReplyKey, Slot> playerReplies = replies.get(player);
-      slot = playerReplies == null ? null : playerReplies.get(key);
-      if (slot == null) {
-        return;
-      }
-      request = slot.request;
-    }
-    if (request == null) {
-      reply.read(input);
-      consumeReply(player, key, slot);
-    } else {
-      completeReply(player, key, slot, request, input);
-    }
-  }
-
-  private <T> void completeReply(
-      Player player, ReplyKey key, Slot slot, Request<T> request, DataInputStream input)
-      throws IOException {
-    T value = checkNotNull(request.reply, "reply").read(input);
-    if (consumeReply(player, key, slot) != request) {
-      return;
-    }
-    if (request.remaining() <= 0) {
-      request.future.completeExceptionally(
-          new TimeoutException("Proxy reply arrived after the deadline: " + key.command()));
-    } else {
-      request.future.complete(value);
-    }
-  }
-
-  private @Nullable Request<?> consumeReply(Player player, ReplyKey key, Slot slot) {
-    synchronized (lock) {
-      Map<ReplyKey, Slot> playerReplies = replies.get(player);
-      if (playerReplies == null || !playerReplies.remove(key, slot)) {
-        return null;
-      }
-      if (playerReplies.isEmpty()) {
-        replies.remove(player);
-      }
-      Request<?> request = slot.request;
-      return request != null && requests.remove(request) ? request : null;
     }
   }
 
@@ -838,7 +821,19 @@ public final class ProxyMessaging implements AutoCloseable {
       closed = true;
       outstanding = List.copyOf(requests);
       requests.clear();
-      replies.clear();
+      if (standalone) {
+        // Detach host state but keep sent keys until a late reply or disconnect.
+        for (Map<ReplyKey, Slot> slots : replies.values()) {
+          for (Slot slot : slots.values()) {
+            if (slot.owner == this) {
+              slot.owner = null;
+              slot.request = null;
+            }
+          }
+        }
+      } else {
+        replies.clear();
+      }
       subscriptions
           .values()
           .forEach(list -> list.forEach(subscription -> subscription.active = false));
@@ -937,10 +932,106 @@ public final class ProxyMessaging implements AutoCloseable {
     }
   }
 
+  // Paper fans out each message to every registered listener. Decode replies once,
+  // even when a completion immediately sends another request with the same key.
+  static final class Replies implements Listener, PluginMessageListener {
+    private final Map<Player, Map<ReplyKey, Slot>> replies = new IdentityHashMap<>();
+
+    void enable(Plugin provider) {
+      checkState(shared == null, "Ghe reply listener is already active");
+      try {
+        provider.getServer().getMessenger().registerIncomingPluginChannel(provider, CHANNEL, this);
+        provider.getServer().getPluginManager().registerEvents(this, provider);
+        shared = this;
+      } catch (RuntimeException | Error failure) {
+        disable(provider);
+        throw failure;
+      }
+    }
+
+    void disable(Plugin provider) {
+      if (shared == this) shared = null;
+      synchronized (this) {
+        replies.clear();
+      }
+      HandlerList.unregisterAll(this);
+      provider.getServer().getMessenger().unregisterIncomingPluginChannel(provider, CHANNEL, this);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public synchronized void onQuit(PlayerQuitEvent event) {
+      replies.remove(event.getPlayer());
+    }
+
+    @Override
+    public void onPluginMessageReceived(String channel, Player player, byte[] payload) {
+      if (!CHANNEL.equals(channel)) return;
+      try (DataInputStream input = ProxyProtocol.input(payload)) {
+        Reply<?> reply = ProxyProtocol.reply(input.readUTF());
+        if (reply != null) receiveReply(player, reply.readKey(input), reply, input);
+      } catch (IOException | IllegalArgumentException malformed) {
+        // Malformed packets cannot settle a reservation.
+      }
+    }
+
+    private void receiveReply(Player player, ReplyKey key, Reply<?> reply, DataInputStream input)
+        throws IOException {
+      Slot slot;
+      Request<?> request;
+      synchronized (this) {
+        Map<ReplyKey, Slot> playerReplies = replies.get(player);
+        slot = playerReplies == null ? null : playerReplies.get(key);
+        if (slot == null) {
+          return;
+        }
+        request = slot.request;
+      }
+      if (request == null) {
+        reply.read(input);
+        consumeReply(player, key, slot);
+      } else {
+        completeReply(player, key, slot, request, input);
+      }
+    }
+
+    private <T> void completeReply(
+        Player player, ReplyKey key, Slot slot, Request<T> request, DataInputStream input)
+        throws IOException {
+      T value = checkNotNull(request.reply, "reply").read(input);
+      if (consumeReply(player, key, slot) != request) {
+        return;
+      }
+      if (request.remaining() <= 0) {
+        request.future.completeExceptionally(
+            new TimeoutException("Proxy reply arrived after the deadline: " + key.command()));
+      } else {
+        request.future.complete(value);
+      }
+    }
+
+    private @Nullable Request<?> consumeReply(Player player, ReplyKey key, Slot slot) {
+      synchronized (this) {
+        Map<ReplyKey, Slot> playerReplies = replies.get(player);
+        if (playerReplies == null || !playerReplies.remove(key, slot)) {
+          return null;
+        }
+        if (playerReplies.isEmpty()) {
+          replies.remove(player);
+        }
+        Request<?> request = slot.request;
+        return request != null && slot.owner != null && slot.owner.requests.remove(request)
+            ? request
+            : null;
+      }
+    }
+  }
+
   private static final class Slot {
+    private @Nullable ProxyMessaging owner;
     private @Nullable Request<?> request;
 
-    private Slot(Request<?> request) {
+    private Slot(ProxyMessaging owner, Request<?> request) {
+      this.owner = owner;
       this.request = request;
     }
   }

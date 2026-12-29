@@ -2,7 +2,39 @@
 
 This guide follows the [current design](design.md). Ghe builds with Gradle Kotlin DSL and publishes Maven-compatible artifacts as `io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT`.
 
-The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin entry point and all gameplay decisions. Distribute the host's shaded JAR as the single installation artifact.
+The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin entry point and all gameplay decisions. Choose either a shared installation or an embedded copy per host.
+
+## Use standalone Ghe
+
+Install `ghe-<version>-plugin.jar` once in the server's `plugins/` directory. It declares Ghe through `plugin.yml` and supplies Ghe and Config in their original packages. The ordinary Maven library remains available for compilation and embedding.
+
+Using the repositories below, change your Gradle dependency to `compileOnly("io.github.fishingnetstudios.ghe:ghe:0.1.0-SNAPSHOT")` or use Maven scope `provided`. Compile against the installed release. Remove Ghe and Config from your shading and relocation rules, including direct runtime dependencies. Declare a required server dependency in the host's `paper-plugin.yml`.
+
+```yaml
+dependencies:
+  server:
+    Ghe:
+      load: BEFORE
+      required: true
+      join-classpath: true
+```
+
+For a host with `plugin.yml`, use `depend: [Ghe]`. Enable the host after Ghe. Keep shared API access out of Paper bootstrap. Pass your own plugin instance to services, close them on disable and keep your own Config factory, adapters, naming policy, snapshots and catalogs. A private Config copy cannot supply the same Java types to Ghe. Use embedded mode if your host needs to select its own compatible Config version.
+
+### Multiple hosts
+
+Suppose A embeds Ghe and B and C depend on the standalone plugin. B and C share classes and coordinate the following operations.
+
+- When B owns a player's interaction stack, a competing root from C receives `STACK_OCCUPIED`. C can retry after B releases the stack. Calling `end` in C cannot close B's interaction.
+- The first query to reserve a connection and reply key wins. An unbound query may use a different carrier. A cross-host conflict completes the competing future exceptionally with `IllegalStateException`. After a sent request times out, is cancelled or loses its host, Ghe discards a matching late reply before reusing the key. Disconnect also clears the reservation.
+
+A remains independent. An embedded copy or unrelated plugin can still consume chat or receive indistinguishable proxy replies. Avoid overlapping these operations across independent installations.
+
+### Build both distributions
+
+Run `./gradlew build publishAllPublicationsToLocalTestRepository` followed by `./gradlew -p examples/warps build`. Use `pluginJar` for the provider, `shadowJar` for embedded Warps and `standaloneJar` for the dependent host. The two Warps JARs share compiled host classes. Only the embedded JAR includes relocated dependencies. See [installation](../README.md#download-warps).
+
+The Gradle and Maven shading examples below apply to embedded hosts.
 
 ## Open a menu or a nested prompt
 

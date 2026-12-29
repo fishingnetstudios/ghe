@@ -46,8 +46,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          sh ./gradlew build publishAllPublicationsToLocalTestRepository
-          sh ./gradlew -p examples/warps build shadowJar
+          sh ./gradlew build pluginJar publishAllPublicationsToLocalTestRepository
+          sh ./gradlew -p examples/warps build shadowJar standaloneJar
 
       - name: Check the shaded plugin
         run: |
@@ -62,11 +62,35 @@ jobs:
             exit 1
           fi
 
+      - name: Verify standalone provider and dependent host
+        run: |
+          version=$(cat VERSION)
+          provider="build/libs/ghe-$version-plugin.jar"
+          host="examples/warps/build/libs/warps-$version-standalone.jar"
+          jar tf "$provider" > build/provider.txt
+          jar tf "$host" > build/host.txt
+          jar tf "build/libs/ghe-$version.jar" > build/library.txt
+          for entry in plugin.yml io/github/fishingnetstudios/ghe/proxy/GhePlugin.class \
+            io/github/fishingnetstudios/ghe/config/ConfigLoader.class \
+            io/github/fishingnetstudios/config/ConfigFactory.class; do
+            grep -Fxq "$entry" build/provider.txt || { echo "Missing $entry"; exit 1; }
+          done
+          grep -Fxq example/warps/WarpsPlugin.class build/host.txt
+          unzip -p "$host" paper-plugin.yml | grep -Fq '    Ghe:'
+          if grep -E '^(org/bukkit|io/papermc/paper|net/kyori/adventure|com/google/common)/' build/{host,provider}.txt ||
+             grep -E '^(io/github/fishingnetstudios/|example/warps/lib/|plugin.yml$)' build/host.txt ||
+             grep -E '^(plugin.yml$|.*/GhePlugin.class$|io/github/fishingnetstudios/config/)' build/library.txt; then
+            echo "Unexpected dependencies or plugin entry point"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$provider" "$host" "examples/warps/build/libs/warps-$version-all.jar" dist/
+
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'fishingnetstudios/ghe'
         with:
-          name: warps
-          path: examples/warps/build/libs/*-all.jar
+          name: plugins
+          path: dist/*.jar
           if-no-files-found: error
 
   publish:
@@ -91,7 +115,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release:
-    name: Attach Warps to the GitHub Release
+    name: Attach Ghe and both Warps variants to the GitHub Release
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -99,19 +123,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: warps
+          name: plugins
           path: dist
-      - name: Create release or replace the plugin asset
+      - name: Create release or replace the plugin assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          jar="dist/warps-${tag#v}-all.jar"
+          version="${tag#v}"
+          jars=("dist/ghe-$version-plugin.jar" "dist/warps-$version-all.jar" "dist/warps-$version-standalone.jar")
           if gh release view "$tag" >/dev/null; then
-            gh release upload "$tag" "$jar" --clobber
+            gh release upload "$tag" "${jars[@]}" --clobber
           else
             flags=()
             if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
-            gh release create "$tag" --verify-tag --generate-notes "${flags[@]}" "$jar"
+            gh release create "$tag" --verify-tag --generate-notes "${flags[@]}" "${jars[@]}"
           fi

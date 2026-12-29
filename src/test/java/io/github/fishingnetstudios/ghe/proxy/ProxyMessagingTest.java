@@ -260,6 +260,49 @@ final class ProxyMessagingTest {
     }
   }
 
+  @Test
+  void standaloneRejectsConflictsAndDrainsLateRepliesAfterHostClose() throws Exception {
+    try (Harness harness = new Harness()) {
+      harness.service.close();
+      ProxyMessaging.Replies replies = new ProxyMessaging.Replies();
+      replies.enable(harness.plugin);
+      Plugin other =
+          Harness.stub(
+              Plugin.class,
+              (object, method, args) ->
+                  switch (method.getName()) {
+                    case "isEnabled" -> true;
+                    case "getServer" -> harness.plugin.getServer();
+                    default -> throw new UnsupportedOperationException(method.getName());
+                  });
+      try (ProxyMessaging first = ProxyMessaging.open(harness.plugin, Duration.ofSeconds(5));
+          ProxyMessaging second = ProxyMessaging.open(other, Duration.ofSeconds(5))) {
+        Player player = harness.join("carrier");
+        CompletableFuture<UUID> pending = first.playerIdAsync(player);
+        CompletableFuture<UUID> busy = second.playerIdAsync(player);
+        assertInstanceOf(
+            IllegalStateException.class,
+            assertThrows(ExecutionException.class, busy::get).getCause());
+        assertFalse(pending.isDone());
+        first.close();
+        assertTrue(pending.isCompletedExceptionally());
+        assertTrue(second.playerIdAsync(player).isCompletedExceptionally());
+        assertEquals(List.of("UUID"), harness.commands(player));
+        harness.receive(player, ProxyProtocol.message("UUID", UUID.randomUUID().toString()));
+        UUID expected = UUID.randomUUID();
+        CompletableFuture<UUID> next = second.playerIdAsync(player);
+        CompletableFuture<UUID> chained = next.thenCompose(id -> second.playerIdAsync(player));
+        harness.receive(player, ProxyProtocol.message("UUID", expected.toString()));
+        assertEquals(expected, next.get(1, TimeUnit.SECONDS));
+        assertFalse(chained.isDone());
+        harness.receive(player, ProxyProtocol.message("UUID", expected.toString()));
+        assertEquals(expected, chained.get(1, TimeUnit.SECONDS));
+      } finally {
+        replies.disable(harness.plugin);
+      }
+    }
+  }
+
   private static final class Harness implements AutoCloseable {
     private final StandardMessenger messenger =
         new StandardMessenger() {

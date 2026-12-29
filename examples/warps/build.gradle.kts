@@ -98,9 +98,28 @@ tasks.jacocoTestReport {
 tasks.processResources {
     inputs.property("version", project.version)
     filesMatching("paper-plugin.yml") {
-        expand("version" to project.version)
+        expand("version" to project.version, "dependencies" to "")
     }
 }
+
+// Reuse the host classes and permissions without shading the provider into the client.
+val standaloneJar = tasks.register<Jar>("standaloneJar") {
+    archiveClassifier = "standalone"
+    from(sourceSets.main.get().output) { exclude("paper-plugin.yml") }
+    from("src/main/resources/paper-plugin.yml") {
+        inputs.property("version", project.version)
+        expand("version" to project.version, "dependencies" to """
+            dependencies:
+              server:
+                Ghe:
+                  load: BEFORE
+                  required: true
+                  join-classpath: true
+        """.trimIndent())
+    }
+}
+
+tasks.assemble { dependsOn(standaloneJar) }
 
 tasks.runServer {
     minecraftVersion("1.21.4")
