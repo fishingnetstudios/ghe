@@ -1,61 +1,40 @@
 # Build a player interaction
 
-Use one `InteractionService` per enabled plugin for every menu and text prompt. Create it on the main thread and keep it in a field. This example opens a one-row menu with a close button.
+Imagine a player browsing a list of pets. They choose a dog, type a name and see a confirmation screen. If they change their mind, they want to return to the same page. Meanwhile, another player can browse the same list without losing their place.
 
-```java
-interactions = new InteractionService(this);
+Ghe lets your plugin describe that interaction once and run it separately for each player. Your plugin decides what choices to offer, who may adopt a pet and when to save the change. Ghe keeps track of which step is waiting for input and returns the player's answer to the step that asked for it.
+
+## Follow one player through the interaction
+
+```mermaid
+flowchart TD
+    list[Browse pets] -->|Choose a dog| name[Enter a name]
+    name --> confirm{Adopt this dog?}
+    confirm -->|Yes| check[Check eligibility]
+    confirm -->|No| list
+    check -->|Allowed| save[Save the adoption]
+    check -->|Blocked| explain[Explain why]
 ```
 
-In a player command, use `Menu` from `io.github.fishingnetstudios.ghe.interaction.menu`.
+1. **Choose a pet.** The player opens an inventory menu. Its current page and selection belong to that player.
+2. **Enter a name.** The menu pauses while the player answers a text prompt. The player can use a sign, a book, a suggested command or ordinary chat, depending on what your plugin offers.
+3. **Confirm the choice.** Your plugin can show the proposed name before applying it. A player who chooses **No** has answered the question. A player who closes the menu has left it unanswered.
 
-```java
-Menu<String> menu = Menu.<String>builder(Component.text("Travel"), "....X....")
-        .button('X', new ItemStack(Material.BARRIER), "ghe:close")
-        .build();
-interactions.open(player, menu.flow(), player.getUniqueId(),
-        result -> getLogger().info("Travel menu ended: " + result));
-```
+A **flow** describes a task and the result it can return. Each time someone starts the task, Ghe creates a fresh **session** for the first step. The **medium** is how the player interacts with that step, such as a menu or a sign. You can reuse the same naming flow when a player renames a pet later.
 
-A `Flow<I, O>` creates a new session for each invocation. Each player has a stack. Push a child to request a value, then handle its `InvocationResult`. On success consume the value, on cancellation resume the parent, and on interruption propagate the reason. Ending the stack discards continuations.
+## Choose a starting point
 
-## Bind a configurable menu
+For a first plugin, [start a flow](interaction/flows.md) and try the one-question menu. Then add the parts your players need.
 
-In a `MenuConfig` field, each layout character identifies a component. A dot leaves a slot empty.
+| I want to… | Guide |
+| --- | --- |
+| Pause a menu and act on a child's result | [Combine flows](interaction/navigation.md) |
+| Choose how players enter text | [Choose a text prompt](interaction/prompts.md) |
+| Collect short names or longer descriptions | [Use signs and books](interaction/editors.md) |
+| Suggest a command or capture a chat message | [Handle command and chat replies](interaction/replies.md) |
+| Let staff configure buttons and actions | [Build inventory menus](interaction/menus.md) |
+| Browse or search a collection | [Page through a region](interaction/regions.md) |
+| Accept items and return them safely | [Manage item deposits](interaction/deposits.md) |
+| Check version differences and plugin interference | [Check compatibility](interaction/compatibility.md) |
 
-```yaml
-title: '<gold>Travel</gold>'
-layout: ['....X....']
-components:
-  X:
-    action: ghe:close
-    item: {material: minecraft:barrier, name: '<red>Close</red>'}
-```
-
-Start with `selection.<String>builder()` for a loaded `MenuConfig selection`. Bind host actions and regions before `build()`. Slots run first, followed by matching actions and the menu handler. Only `pass()` continues dispatch. `stay()` stops movement and navigation. `transfer()` respects slot rules. Recheck permissions before mutations.
-
-## Manage pages and deposits
-
-- Repeat a region symbol to set page capacity. Bind the region ID in Java. Point `ghe:previous-page` and `ghe:next-page` at it with `target`.
-- Use `Region.eager` for local entries or `Region.lazy` for page futures. Return detached results and build items in the renderer. Retry with `refresh` or reset a search with `refreshFromStart`.
-- For editable slots, handle recovery of removed and overflowing stacks. Return true only after accepting the whole stack. Closing recovers hidden deposits too. The [Warps example plugin](../examples/warps.md) demonstrates this in [its item pickers](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/src/main/java/example/warps/interaction/picker/Pickers.java).
-
-## Collect text
-
-Set `mediums` in preference order on a `TextPromptConfig`. Use sign, book, chat or command. This sign captures the first two lines.
-
-```yaml
-mediums: [sign, command]
-sign:
-  lines: ['', '', '^ Enter a name']
-  capture-input-until-index: 1
-command:
-  messages: ['<reply>Enter a name</reply>']
-```
-
-Bind `prompt.render().bind(interactions, "/warps reply")` for a `Flow<String, String>`. Replace the route with your own registered command. Accept a word token and greedy text, then call `interactions.reply(player, token, text)`. The suggested command uses a single-use token. Keep the route, spaces, token and maximum input within 256 UTF-16 units.
-
-Binding selects the first supported medium. A failed submission does not automatically switch media. Use [Warps' layouts](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/src/main/resources/menus/warps.yml) to see separate instructions per medium.
-
-## End a session
-
-Call `end(player)` for one stack, `invalidate()` after a successful reload and `close()` on disable. Keep sessions on failed reload. When a different standalone host owns the stack, handle `STACK_OCCUPIED` and let the player finish there first.
+For a complete example, see how [Warps](../examples/warps.md) combines a destination list, a search prompt and an editor. The examples here use Java 21 and the [kebab-case configuration policy](config/basics.md).

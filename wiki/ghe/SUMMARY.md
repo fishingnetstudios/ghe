@@ -29,6 +29,15 @@
   * [Use Ghe’s Paper models](developers/config/paper.md)
 * [Translate messages and render templates](developers/translations.md)
 * [Build a player interaction](developers/interaction.md)
+  * [Start a flow](developers/interaction/flows.md)
+  * [Combine flows](developers/interaction/navigation.md)
+  * [Choose a text prompt](developers/interaction/prompts.md)
+  * [Use signs and books](developers/interaction/editors.md)
+  * [Handle command and chat replies](developers/interaction/replies.md)
+  * [Build inventory menus](developers/interaction/menus.md)
+  * [Page through a region](developers/interaction/regions.md)
+  * [Manage item deposits](developers/interaction/deposits.md)
+  * [Check compatibility](developers/interaction/compatibility.md)
 * [Talk to a proxy](developers/proxy.md)
 
 ## ConfigDoc
