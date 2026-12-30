@@ -1,30 +1,36 @@
 # Build a plugin with AI
 
-Give a coding agent your host's build constraints once, then ask for one observable change at a time. The prompts below work with Codex, Claude Code or another assistant that can inspect your project. For server owners editing an existing plugin, share [Edit YAML with AI](../users/ai.md).
+## Create a skill for your plugin
 
-For a working reference, point the agent to [Warps](../examples/warps.md), Ghe's example teleport plugin for developers. Ask it to adapt the integration to your host's own files and commands.
+Open your plugin project in your coding assistant. Add a local copy of the server files relevant to the task, such as a menu layout and its message catalog. Remove credentials and player data first. The assistant can then compare your shipped defaults with the keys and placeholders your server actually uses.
 
-## Save the project context
+Choose a task you repeat, such as adding a configurable menu button. Start a chat in the project and use the prompt below.
 
-Replace the brackets and save this block in your host's `AGENTS.md` or your assistant's project instructions. In chat, paste it with the relevant build, descriptor and Java excerpts. Remove credentials and player data first.
+| Assistant | How to start |
+| --- | --- |
+| [Codex](https://learn.chatgpt.com/docs/build-skills) | Tag **Skill Creator** with `$skill-creator`, then paste the prompt. Ask it to save the skill in the repository. |
+| [Claude Code](https://code.claude.com/docs/en/skills) | Paste the prompt and ask Claude to create a project skill in `.claude/skills/<name>/SKILL.md`. |
+| [Antigravity](https://antigravity.google/docs/skills/) | Paste the prompt and ask the agent to create a workspace skill in `.agents/skills/<name>/SKILL.md`. |
 
 ```text
-We build [plugin] with [Gradle or Maven] for Paper [minimum version]
-and Java [version]. We use Ghe [version] in [embedded or standalone]
-mode. Our Config factory is [class and method]. YAML uses [policy].
+Help me build a skill for adding configurable menu buttons to this
+Ghe plugin. Inspect the build, plugin descriptor, Config factory,
+existing menu code, tests and the server YAML samples I provided.
 
-Read the build, plugin descriptor, entry point and nearest tests.
-Check API signatures against our resolved dependencies. Keep our
-packaging mode, supported versions and existing configuration keys.
-Use https://github.com/fishingnetstudios/ghe for Ghe source examples.
+Trace one button from its YAML key to its click action. Use that
+example to teach the skill our naming policy, placeholders, permission
+checks and test commands. Flag differences between the bundled defaults
+and the server files. Ask me about anything you can't verify.
 
-Run [build and test commands]. Report changed files, checks that
-passed, anything untested and how to verify the result in game.
+Create only the skill. Keep private values and machine-specific paths
+out of it. Leave the plugin and server files unchanged.
 ```
 
-For a new host, choose a [packaging mode](setup.md) first. If the assistant has no terminal access, ask for a patch and exact verification commands.
+Review the skill in a fresh chat. Ask it to locate an existing button and explain how to change only its icon. Check that it finds the correct file, key and action before asking it to edit anything.
 
-## Choose a task
+For a new plugin, [choose a packaging mode](setup.md) first. [Warps](../examples/warps.md) is Ghe's example teleport plugin for developers. Use it as a reference until you have your own working example.
+
+## Try the skill on a task
 
 ### Check the integration
 
@@ -49,21 +55,8 @@ Show that a rejected reload leaves the working icon in place.
 
 Compare the patch with [Paper models](config/paper.md) and [menu binding](interaction.md). Open the menu after a valid edit and after a rejected edit. Check both the tooltip and the click action.
 
-### Review a reload
+## Share the right references
 
-```text
-Trace two overlapping reloads. A starts, B starts, B fails, then A
-succeeds. Show which snapshot stays active and where that decision
-is made. Add a deterministic test for this order and another for
-disable during loading. Check for duplicate listeners and reports.
-```
+When fields change, [regenerate ConfigDoc](../configdoc/export.md). Link your host's [static reference](../configdoc/site.md) from the skill or connect its [ConfigDoc MCP server](../configdoc/mcp.md). If available, GitBook MCP supplies the guides that explain how those fields behave.
 
-The [previous snapshot](lifecycle.md) should remain active. Only B's failure should be reported. A late completion after disable must leave the host inactive.
-
-## Give agents a schema they can query
-
-When fields change, [regenerate ConfigDoc](../configdoc/export.md). Share your host's [static reference](../configdoc/site.md) or connect its [ConfigDoc MCP server](../configdoc/mcp.md). If available, GitBook MCP supplies the guides that explain how those fields behave.
-
-Ask the agent to call `get_schema` with `{}` and confirm your host's roots. Then use `search_config` for the setting and `explain_property` with the returned schema ID and property. If the export disagrees with the current model, check its revision before changing the YAML.
-
-For a reusable host skill, include the factory location, supported placeholders, test commands and links to your schema and [item recipes](../users/items.md). Keep credentials and deployment access out of the shared instructions.
+For server owners, share [Edit YAML with AI](../users/ai.md) and the [item recipes](../users/items.md).
