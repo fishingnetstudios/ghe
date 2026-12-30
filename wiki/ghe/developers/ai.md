@@ -12,7 +12,9 @@ Choose a task you repeat, such as adding a configurable menu button. Start a cha
 | [Claude Code](https://code.claude.com/docs/en/skills) | Paste the prompt and ask Claude to create a project skill in `.claude/skills/<name>/SKILL.md`. |
 | [Antigravity](https://antigravity.google/docs/skills/) | Paste the prompt and ask the agent to create a workspace skill in `.agents/skills/<name>/SKILL.md`. |
 
-```text
+{% prompt description="Create a skill for adding configurable menu buttons" icon="rectangle-terminal" defaultExpanded="full" %}
+
+```markdown
 Help me build a skill for adding configurable menu buttons to this
 Ghe plugin. Inspect the build, plugin descriptor, Config factory,
 existing menu code, tests and the server YAML samples I provided.
@@ -26,6 +28,8 @@ Create only the skill. Keep private values and machine-specific paths
 out of it. Leave the plugin and server files unchanged.
 ```
 
+{% endprompt %}
+
 Review the skill in a fresh chat. Ask it to locate an existing button and explain how to change only its icon. Check that it finds the correct file, key and action before asking it to edit anything.
 
 For a new plugin, [choose a packaging mode](setup.md) first. [Warps](../examples/warps.md) is Ghe's example teleport plugin for developers. Use it as a reference until you have your own working example.
@@ -34,24 +38,32 @@ For a new plugin, [choose a packaging mode](setup.md) first. [Warps](../examples
 
 ### Check the integration
 
-```text
+{% prompt description="Check how the plugin packages Ghe" icon="rectangle-terminal" defaultExpanded="full" %}
+
+```markdown
 Trace Ghe from dependency declaration to the packaged plugin.
 Check the descriptor, dependency tree and final JAR against our mode.
 Explain any mismatch before proposing the smallest fix. Include
 the files a server owner needs to install. Do not change versions.
 ```
 
+{% endprompt %}
+
 An embedded build should include relocated Ghe and Config. A standalone host should declare Ghe as required and leave both libraries out of its JAR.
 
 ### Add a configurable menu icon
 
-```text
+{% prompt description="Make the Home button icon configurable" icon="rectangle-terminal" defaultExpanded="full" %}
+
+```markdown
 Make the existing Home button's icon configurable with ItemStackConfig.
 Preserve its action, permissions and appearance when the key is absent.
 Use our factory and naming policy. Add a documented YAML example
 and tests for omission, a custom compass and an invalid material.
 Show that a rejected reload leaves the working icon in place.
 ```
+
+{% endprompt %}
 
 Compare the patch with [Paper models](config/paper.md) and [menu binding](interaction.md). Open the menu after a valid edit and after a rejected edit. Check both the tooltip and the click action.
 

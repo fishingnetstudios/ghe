@@ -6,7 +6,9 @@ For one change, paste a small excerpt into ChatGPT, Claude or Gemini. For severa
 
 Remove tokens, passwords, private addresses and player details. Include the plugin version, Paper version, relevant parent key and the host's schema link. Try this with an [ItemStackConfig](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/) field.
 
-```text
+{% prompt description="Add two lines of lore to a compass icon" icon="rectangle-terminal" defaultExpanded="full" %}
+
+```markdown
 I'm editing a menu icon on Paper 1.21.4. Keep the compass and
 name. Add a gold lore line saying "Travel home" and a gray
 line saying "Return to spawn". Preserve unrelated keys and indentation.
@@ -16,6 +18,8 @@ icon:
   material: minecraft:compass
   name: '<green>Home</green>'
 ```
+
+{% endprompt %}
 
 Compare the answer with the [name and lore recipe](items.md). Paste only the changed lines into the original block. Don't replace the whole file with a fragment.
 
