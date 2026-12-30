@@ -2,19 +2,20 @@
 
 ![Ghe banner with a voxel duck giving a thumbs-up at the bow while a shark follows the boat](assets/ghe-banner.png)
 
-Ghe is a library for building Paper plugins with AI coding agents.
+Ghe is a Java library that speeds up Paper plugin development. It provides typed YAML configuration, translations, inventory menus, and text prompts.
+
+The [Ghe Wiki](https://fishingnetstudios.gitbook.io/ghe) walks you through these features with examples you can follow on your own or with an AI coding agent. To see them in game, [install Warps](#download-warps) and run `/warps` to browse the configured destinations.
 
 > The name *ghe* comes from the Vietnamese word for a boat commonly used on the rivers of the Mekong Delta.
 
-Ghe provides typed YAML configuration, translations, inventory menus and text prompts. Your plugin owns the entry point and lifecycle. [Try Warps](#download-warps) to see these features in a working plugin.
-
 ## Add Ghe to a Paper plugin
 
-Target Java 21 and Paper 1.21.4 or later. [Use the standalone Ghe plugin](docs/usage.md#use-standalone-ghe) to share one installation across hosts. To embed a private copy, bundle Ghe and its resolved dependencies in your plugin JAR with [Gradle Shadow](docs/usage.md#gradle-hosts) or [Maven Shade](docs/usage.md#shade-the-host-jar). Leave Paper, Adventure and Guava on the server.
+Ghe targets Java 21 and Paper 1.21.4 or later. Before you edit your build, decide how server owners will install your plugin.
 
-Choose a Ghe version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages/) and use it in the Gradle or Maven example below. The examples use `0.1.1-SNAPSHOT`.
+- **To distribute a single JAR**, follow the Gradle or Maven example below to add Ghe to your project. Then bundle Ghe and its dependencies with [Gradle Shadow](docs/usage.md#gradle-hosts) or [Maven Shade](docs/usage.md#shade-the-host-jar). Paper already provides Adventure and Guava, so leave those libraries and the Paper API out of your JAR.
+- **To share Ghe across plugins**, follow the [standalone setup](docs/usage.md#use-standalone-ghe). Server owners install Ghe alongside your plugin. Compile against that release with Gradle’s `compileOnly` or Maven’s `provided` scope and declare Ghe as a required plugin dependency so Paper loads it first.
 
-Use a GitHub personal access token (classic) with `read:packages` and access to Ghe. Keep credentials out of source control.
+Both examples use `0.1.1-SNAPSHOT`. If you choose another version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages/), replace the version in your dependency declaration. To download Ghe, use a GitHub personal access token (classic) with `read:packages` and access to Ghe. Keep the token out of source control.
 
 ### Gradle
 
@@ -39,12 +40,14 @@ dependencies {
 }
 ```
 
-Set `GITHUB_ACTOR` and `GITHUB_TOKEN` in your environment or add these lines to `~/.gradle/gradle.properties`.
+Gradle checks your user properties first. Add your GitHub username and token to `~/.gradle/gradle.properties` as shown below, or set `GITHUB_ACTOR` and `GITHUB_TOKEN` in your environment if you leave those properties unset.
 
 ```properties
 gpr.user=YOUR_GITHUB_USERNAME
 gpr.key=YOUR_GITHUB_TOKEN
 ```
+
+Run `./gradlew dependencies --configuration compileClasspath` from your plugin project. Look for `io.github.fishingnetstudios.ghe:ghe` with the version you chose. If it appears with `FAILED`, check your credentials and the published version before configuring Shadow.
 
 ### Maven
 
@@ -67,7 +70,7 @@ Merge these entries into your plugin's `pom.xml`. Keep the Paper API dependency 
 </dependencies>
 ```
 
-Set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to your token. Add the matching server ID to `~/.m2/settings.xml`.
+Set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to your token. Merge the server entry below into `~/.m2/settings.xml`. Maven uses the matching `github-ghe` IDs to find the credentials for this repository.
 
 ```xml
 <settings>
@@ -81,16 +84,22 @@ Set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to your token. Add
 </settings>
 ```
 
+Run `mvn dependency:tree` from the directory containing your plugin’s `pom.xml`. Check that the tree lists `io.github.fishingnetstudios.ghe:ghe` at the version you chose before configuring Maven Shade.
+
 ## Download Warps
 
-Choose one Warps variant from the [same GitHub release](https://github.com/fishingnetstudios/ghe/releases). Place the listed files in `plugins/` and restart Paper.
+To try Warps on a test server, choose one row below and download all the files in that row from the [same GitHub release](https://github.com/fishingnetstudios/ghe/releases). Both variants use the plugin name Warps and the same data folder, so remove the previous Warps JAR if you switch modes.
 
 | Mode | Files to install |
 | --- | --- |
 | Embedded | `warps-<version>-all.jar` |
 | Standalone | `ghe-<version>-plugin.jar` and `warps-<version>-standalone.jar` |
 
-Both variants use the plugin name Warps and the same data folder. Remove the previous Warps JAR when switching modes. Run `/warps` in game to browse destinations.
+Place the files in `plugins/` and restart Paper. Run `/warps` in game to see the destinations from `plugins/Warps/warps.yml`.
+
+To try a reload, edit `warps.spawn.destination` in that file. Set the world and coordinates to a safe spot in your test world, save the file, and run `/warps reload`. If the reload succeeds, run `/warps spawn` to check that you arrive at the new location.
+
+If the reload fails, Warps keeps the previous settings active. Check the console for the YAML path, correct the value, and run `/warps reload` again.
 
 ## Sponsoring
 
