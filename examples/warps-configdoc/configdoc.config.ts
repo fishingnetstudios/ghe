@@ -10,6 +10,7 @@ export default defineConfig({
   base: "/",
   outDir: "./dist",
   theme: { preset: "neutral", appearance: "system" },
+  slots: { HomeBefore: "./GheWiki.tsx" },
   javadoc: {
     sources: [
       { package: "org.bukkit", base: paperJavadoc },

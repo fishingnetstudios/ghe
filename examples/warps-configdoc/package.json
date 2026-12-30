@@ -8,6 +8,9 @@
     "docs:preview": "configdocgen preview"
   },
   "devDependencies": {
-    "@fishingnetstudios/config-docgen": "1.0.0"
+    "@astryxdesign/core": "0.7.30",
+    "@fishingnetstudios/config-docgen": "1.0.0",
+    "@types/react": "^19",
+    "react": "19.3.1"
   }
 }
