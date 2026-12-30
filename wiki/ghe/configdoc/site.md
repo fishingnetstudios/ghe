@@ -4,7 +4,7 @@ Turn [configdoc.json](export.md) into a searchable site like the [configuration 
 
 ## Configure package access
 
-In your documentation project, add the scope to `.npmrc`.
+The generator is published on GitHub Packages. Add the following line to `.npmrc` in your documentation project so pnpm knows where to download packages in the `@fishingnetstudios` scope.
 
 ```ini
 @fishingnetstudios:registry=https://npm.pkg.github.com
@@ -18,7 +18,9 @@ Run `pnpm login --registry=https://npm.pkg.github.com` with a GitHub account tha
 
 ## Build and preview
 
-In `examples/warps-configdoc`, run `pnpm install --frozen-lockfile`. For a fresh directory containing your export, run `pnpm init` and `pnpm add -D @fishingnetstudios/config-docgen@1.0.0` instead.
+If you're following the Warps example, run `pnpm install --frozen-lockfile` in `examples/warps-configdoc`. The lockfile already specifies the generator version.
+
+For your own site, start in a new directory containing `configdoc.json`. Run `pnpm init` to create the project, then `pnpm add -D @fishingnetstudios/config-docgen@1.0.0` to install the generator.
 
 Create `configdoc.config.ts` for a new site. Warps already has [a configuration](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps-configdoc/configdoc.config.ts).
 
@@ -38,11 +40,15 @@ pnpm exec configdocgen build
 pnpm exec configdocgen preview
 ```
 
-Open the printed URL. Follow a nested schema link and refresh the page. Check `/llms.txt` for the text index. Use `pnpm exec configdocgen dev` while editing. Reserve `dist/` for generated files.
+Open the URL printed by the preview command. Follow a link to a nested schema, then refresh that page to check that readers can open it directly. Visit `/llms.txt` to check the text index.
+
+While editing, use `pnpm exec configdocgen dev`. Keep your source files outside `dist/` because the generator writes its output there.
 
 ## Choose a host
 
-For a domain root, keep `base: "/"`. For a project under `/ghe/`, run `pnpm exec configdocgen build --base /ghe/`. Publish the contents of `dist/` at that base. Serve each directory's own `index.html`.
+The `base` setting tells the generator where the site will appear in a URL. Keep `base: "/"` if the reference occupies the root of the domain. If readers will visit a path such as `/ghe/`, build with `pnpm exec configdocgen build --base /ghe/` so links and assets point to the right place.
+
+Publish the contents of `dist/` at that path. Configure the host to serve each directory's own `index.html` so links to individual schemas work when opened directly.
 
 | Host | How to deploy |
 | --- | --- |
@@ -62,4 +68,4 @@ compatibility_date = "2026-06-11"
 directory = "./dist"
 ```
 
-For hosted builds, commit the lockfile and supply package credentials at build time. The [Warps workflow](https://github.com/fishingnetstudios/ghe/blob/main/.github/workflows/warps-configdoc.yml) builds the **committed JSON**. Regenerate it before pushing schema changes. Verify a deep link such as [ItemStackConfig](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/) after deployment.
+If your hosting provider builds the site, commit the lockfile and provide package credentials in the build environment. The [Warps workflow](https://github.com/fishingnetstudios/ghe/blob/main/.github/workflows/warps-configdoc.yml) reads the **committed JSON**, so changes to Java fields appear on the site only after you regenerate and commit the export. After deployment, open a direct link such as [ItemStackConfig](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/) and check the changed field.

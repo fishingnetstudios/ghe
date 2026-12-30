@@ -4,7 +4,9 @@ For one change, paste a small excerpt into ChatGPT, Claude or Gemini. For severa
 
 ## Ask for one edit
 
-Remove tokens, passwords, private addresses and player details. Include the plugin version, Paper version, relevant parent key and the host's schema link. Try this with an [ItemStackConfig](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/) field.
+Give the assistant enough context to tell which settings your server supports. Include your plugin and Paper versions, a link to the plugin's configuration reference and the key immediately above the lines you want to change. Remove tokens, passwords, private addresses and player details before sharing anything.
+
+For example, if your menu accepts an [ItemStackConfig](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/) icon, you can ask for a change like this.
 
 {% prompt description="Add two lines of lore to a compass icon" icon="rectangle-terminal" defaultExpanded="full" %}
 
@@ -32,6 +34,8 @@ Compare the answer with the [name and lore recipe](items.md). Paste only the cha
 
 ## Give the assistant the right reference
 
-Check what the host provides. A **ConfigDoc MCP** connection lets the assistant look up fields and accepted values. A local endpoint needs a client that can reach your machine. A remote endpoint uses the host's URL. **GitBook MCP** can supply guides. A host skill or plugin may add instructions or actions.
+If your plugin provides a **ConfigDoc MCP** connection, the assistant can look up which fields and values it accepts. A local connection works from a client that can reach your machine. For a remote connection, use the URL the plugin author provides.
+
+**GitBook MCP** gives the assistant access to the written guides. A skill or plugin from the author may also give it instructions or tools for a particular task.
 
 Use the host's connection instructions and review permissions. A documentation connection alone cannot edit your server. Without an integration, paste the relevant schema excerpt alongside your YAML.

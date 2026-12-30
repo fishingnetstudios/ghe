@@ -17,7 +17,9 @@ components:
       materials: [minecraft:iron_sword, minecraft:diamond_sword]
 ```
 
-Omitting `editable` protects the slot. An editable slot allows placement and withdrawal by default. Set `place: false` for an output or `take: false` to prevent withdrawal. The default limit is 99, capped by the item's own maximum. Omitting `materials` accepts any material. An empty list accepts none.
+A slot stays protected until you add `editable`. By default, an editable slot lets players put items in and take them back. For an output slot, set `place: false` so players can only take the result. To prevent withdrawal, set `take: false`.
+
+The default limit is 99, but the item's maximum stack size still applies. Leave out `materials` to allow any material. Setting `materials: []` leaves the list of allowed materials empty, so players cannot deposit anything there.
 
 ## Rename the deposited sword
 
@@ -32,7 +34,9 @@ Use `background(address, icon)` for previews. `deposit(slot, item)` stores a cop
 
 ## Control movement
 
-Use `transactions(before, after, blocked)` to check proposed transfers, observe committed amounts and respond to rejected checks. Keep approval callbacks free of side effects. If the source changes or the menu redraws during approval, the transfer can stop without calling `after`.
+The three callbacks in `transactions(before, after, blocked)` serve different purposes. Use `before` to decide whether to allow a transfer, `after` to record how many items actually moved and `blocked` to respond when a check fails.
+
+A transfer can still stop after you approve it if the source stack changes or the menu redraws. In that case, `after` never runs. Keep `before` free of side effects so an abandoned transfer cannot leave the player charged for an item they never received.
 
 Left and right clicks support placement, withdrawal and swaps. Shift-click from the player inventory targets one eligible slot. Drags touching the menu, double-click collection and hotbar swaps into menu slots are blocked.
 

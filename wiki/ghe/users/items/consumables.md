@@ -1,10 +1,10 @@
 # Potions, food and creatures
 
-Copy one block under your plugin's item key. Keep the indentation shown and match your plugin's [naming and reload instructions](../items.md). Menu icons may only show the item's appearance.
+Choose a recipe and indent the whole example beneath your plugin's item key. Follow the plugin's [naming and reload instructions](../items.md). If the item appears only as a menu icon, you can check its appearance there. To test what it does, you'll need a copy the player can use.
 
 ## Potion
 
-Make a blue swiftness potion. Changing the color leaves the effect unchanged.
+The `base` field gives this potion its swiftness effect. You can change the shade of blue in `color` without changing what happens when a player drinks it.
 
 ```yaml
 material: minecraft:potion
@@ -18,7 +18,7 @@ meta:
 
 ## Splash potion
 
-Set a custom Speed II effect. The duration is in ticks and the amplifier starts at zero.
+This splash potion applies Speed II. The amplifier counts from zero, so `1` gives level II. The duration is measured in ticks, which means `60` lasts three seconds at 20 ticks per second.
 
 ```yaml
 material: minecraft:splash_potion
@@ -49,7 +49,7 @@ meta:
 
 ## Ominous bottle
 
-Set the ominous effect to level IV. The amplifier starts at zero.
+An amplifier of `3` gives this bottle a level IV effect because the first level starts at `0`.
 
 ```yaml
 material: minecraft:ominous_bottle
@@ -62,7 +62,7 @@ meta:
 
 ## Food and cooldown
 
-Allow eating at full hunger, apply a shared cooldown and leave a bottle. Use the same group on other snacks to share the timer.
+Players can eat this apple even at full hunger. When they finish, they get a glass bottle and must wait 1.5 seconds before using another snack in the same cooldown group. Set `group` to `example:snacks` on each item that should share the timer.
 
 ```yaml
 material: minecraft:apple
@@ -95,7 +95,7 @@ meta:
 
 ## Tropical fish bucket
 
-Choose the fish's pattern and two colors separately.
+This fish has an orange body and a white pattern. To change the markings without changing the body color, edit `pattern` or `pattern-color`.
 
 ```yaml
 material: minecraft:tropical_fish_bucket
@@ -110,7 +110,7 @@ meta:
 
 ## Spawn egg
 
-Spawn a silent, glowing fox. Keep the egg material and entity consistent.
+This egg spawns a fox that glows and makes no sound. If you choose a different creature, change both the egg material and the `entity` value so they describe the same creature.
 
 ```yaml
 material: minecraft:fox_spawn_egg

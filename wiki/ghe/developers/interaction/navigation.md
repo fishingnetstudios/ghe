@@ -53,9 +53,11 @@ sequenceDiagram
 | `cancel()` | Return without an answer. |
 | `interrupt(reason)` | Report why the step could not finish. |
 
-A menu handler returns a decision directly. In a custom `Session<O>`, implement `open()` and call `submit(transition)` when input arrives. The first accepted submission makes the opening pending. Avoid submitting the same decision again. A submitted decision runs no earlier than the next tick.
+In a menu handler, return your decision directly. If you're writing a custom `Session<O>`, implement `open()` to present the step and call `submit(transition)` when input arrives. Once Ghe accepts a submission, it ignores further submissions for that opening. The decision runs no earlier than the next tick.
 
-The default limit is 16 sessions per player, counting the root and paused parents. Set a positive limit with `new InteractionService(plugin, limit)`. At the limit, a push leaves the parent in place and reports `STACK_LIMIT_REACHED` to the continuation. Resume or propagate the reason. Retrying at the same depth cannot make space.
+By default, each player can have up to 16 sessions, including the root and any paused parents. To choose a different limit, pass a positive value to `new InteractionService(plugin, limit)`.
+
+If the stack is full, Ghe leaves the parent in place and sends `STACK_LIMIT_REACHED` to the continuation. Pushing again immediately would hit the same limit, so resume the parent or pass the interruption to its caller.
 
 ## Handle late answers
 
@@ -64,4 +66,6 @@ A price lookup can finish after the player leaves the list and returns. The sess
 - If the answer arrives on the main thread, use `session.submit(count, decision)`.
 - From a worker, use `session.dispatch(count, task)` and handle a rejected dispatch. Pass detached data to the worker and access the player only inside the main-thread task.
 
-Ghe skips stale work. Recheck the selected pet, price and permissions before applying a change. For custom steps, schedule timeouts in `open()`, release visible resources in `suspend(retain)` and release everything still owned in `close()`, even after a partial open.
+The saved count lets Ghe ignore results from an earlier opening. The pet, price or permissions can still change during the current opening, so check them again before applying the change.
+
+For a custom step, schedule the timeout in `open()` so the player gets a fresh timer each time they return. Use `suspend(retain)` to release resources needed only while the step is visible. In `close()`, release anything the session still owns, even if it failed partway through opening.

@@ -35,9 +35,9 @@ Start `names` with `""` for a new name or the existing name as initial text wher
 
 ## Decide when to choose
 
-**Binding picks the first supported entry once.** If none is usable, binding fails. A missing command route, a reply that cannot fit or a server without the required sign capability can rule out an entry at this stage. A menu is invalid anywhere in `mediums`.
+**Ghe chooses the first supported method when you bind the prompt.** The resulting flow uses that same method each time a player opens it. If no method is supported, binding fails. A menu cannot collect text through this selector, so `menu` is invalid anywhere in `mediums`.
 
-In this example, sign support requires virtual signs or a placed sign provider. The command needs a route with room for the full reply. A malformed route fails validation before selection.
+In the example above, Ghe can use the sign if the server supports virtual signs or your plugin supplies a placed sign. Otherwise it checks whether the command route leaves enough room for the longest allowed reply. If you supply a malformed route, validation fails before Ghe considers either method.
 
 ```mermaid
 flowchart TD
@@ -48,10 +48,12 @@ flowchart TD
     route -->|No| fail[Binding fails]
 ```
 
-A full hotbar, timeout or cancellation happens later. Ghe returns the outcome to the caller. It never tries the next method automatically. To let players choose, bind each option separately and show the available ones in a menu, as [Warps does](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/src/main/java/example/warps/interaction/prompt/InputSelector.java).
+Once the player opens the prompt, the choice is settled. For example, if a book prompt finds that the hotbar is full, Ghe reports the problem to your plugin. It also returns control to your plugin after a timeout or cancellation. To let players choose another method, bind each option separately and show the available ones in a menu, as [Warps does](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/src/main/java/example/warps/interaction/prompt/InputSelector.java).
 
 ## Set limits and instructions
 
-The defaults are `[command]`, 64 UTF-16 code units and 1,200 ticks. Both numbers must be positive. Initial text must fit. Blank input cancels the step. Overlong nonblank input interrupts it with `INPUT_TOO_LONG`. A timeout returns `TIMEOUT`.
+If you omit the settings, Ghe uses `[command]`, allows 64 UTF-16 code units and waits 1,200 ticks for a reply. The length limit and timeout must both be positive. Any text you supply to prefill the prompt must fit within that limit.
+
+A blank answer cancels the step. A nonblank answer that exceeds the limit interrupts it with `INPUT_TOO_LONG`. If the player runs out of time, the caller receives `TIMEOUT`.
 
 Each method sends its own MiniMessage `messages` list in chat. Use `[]` for silence. Sign lines and the book title appear in the editor or on the item. When upgrading an older configuration, [check how shared instructions are interpreted](compatibility.md).

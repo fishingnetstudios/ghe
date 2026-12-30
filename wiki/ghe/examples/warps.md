@@ -7,8 +7,8 @@ Both builds use the same commands and data folder. Install only one Warps build 
 ## Try both modes
 
 1. [Download the release](https://github.com/fishingnetstudios/ghe/releases). For embedded mode, install only `warps-<version>-all.jar`. For standalone, use `warps-<version>-standalone.jar` with `ghe-<version>-plugin.jar`.
-2. Start a test server. Set `warps.spawn.destination` in `plugins/Warps/warps.yml` to a safe location in your world. Run `/warps reload` with `warps.reload`.
-3. Run `/warps`, select spawn and preview its effects. Back preserves the search and page. Teleport uses the same cooldown as `/warps spawn`.
+2. Start a test server so Warps creates its files. In `plugins/Warps/warps.yml`, set `warps.spawn.destination` to a safe location in your world. Use an account with the `warps.reload` permission to run `/warps reload`.
+3. Run `/warps`, select **spawn** and preview its effects. Choose **Back** to check that your search and page are preserved. If you choose **Teleport**, the same cooldown applies as when you run `/warps spawn`.
 4. To switch modes, stop Paper, back up the folder, replace the Warps JAR and [check dependencies](../getting-started/install.md). Restart and repeat the same commands.
 
 ## Follow one change
@@ -23,13 +23,18 @@ icon:
     - '<gray>Return to spawn</gray>'
 ```
 
-Reload and reopen the menu. Hover over the compass. The list uses `spawn` as its name and shows **Travel to spawn** in gold underneath. Warps sets the list name after rendering the configured item. A successful reload closes old sessions. If validation fails, the previous snapshot stays active. See [item recipes](../users/items.md) and the [generated field reference](https://fishingnetstudios.github.io/ghe/).
+Run `/warps reload`, reopen the menu and hover over the compass. You should see `spawn` as the item name and **Travel to spawn** in gold below it. Warps applies the destination name after rendering the icon, which is why the name in the list stays the same when you edit the lore.
+
+A successful reload closes the old menu sessions. If validation fails, the previous configuration stays active. For other changes, see the [item recipes](../users/items.md) and the [generated field reference](https://fishingnetstudios.github.io/ghe/).
 
 ## Create a destination
 
-With `warps.create`, choose **Create**, enter a name and select a material or deposit an item. **Use item** copies its appearance. The deposit is returned when you leave. Preview a sound or particle with right-click and select with left-click. Review the location, use **Set destination here** if necessary and confirm **Save**.
+1. With the `warps.create` permission, open `/warps`, choose **Create** and enter a destination name.
+2. Choose a material for the icon or deposit an item and click **Use item**. Warps copies the item's appearance and returns the item when you leave the picker.
+3. Right-click a sound or particle to preview it. When you find one you like, left-click to select it.
+4. Review the location before saving. If you want players to arrive where you're standing, choose **Set destination here**. Then confirm with **Save**.
 
-Reload manual file changes before saving in game. Saves rewrite `warps.yml` and can change formatting. The last successful save wins for the edited entry. Editing and deleting check `warps.edit` and `warps.delete` separately.
+If you also edit `warps.yml` by hand, reload those changes before saving in game. An in-game save rewrites the file and can change its formatting. For a given destination, the last successful save wins. Warps checks `warps.edit` and `warps.delete` separately, so you can let someone update a destination without letting them delete it.
 
 ## Trace the implementation
 
@@ -49,4 +54,8 @@ Configure [package credentials](../developers/setup.md). From the Ghe root run t
 ./gradlew -p examples/warps shadowJar standaloneJar
 ```
 
-Find the provider under `build/libs` and the two hosts under `examples/warps/build/libs`. For embedded development, run `./gradlew -p examples/warps runServer` for Paper 1.21.4 or `./gradlew -p examples/warps runPaper26` for Paper 26.3 with JDK 25. To document your own host, [follow the Warps export](../configdoc/export.md).
+Look in `build/libs` for the standalone Ghe plugin and in `examples/warps/build/libs` for the two Warps builds.
+
+To try the embedded build on Paper 1.21.4, run `./gradlew -p examples/warps runServer`. For Paper 26.3, use JDK 25 and run `./gradlew -p examples/warps runPaper26`.
+
+Once you've explored the example, [follow the Warps export](../configdoc/export.md) to generate a configuration reference for your own plugin.

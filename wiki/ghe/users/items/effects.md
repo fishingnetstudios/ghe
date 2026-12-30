@@ -1,10 +1,10 @@
 # Fireworks, horns and discs
 
-Copy one block under your plugin's item key. Keep the indentation shown and match your plugin's [naming and reload instructions](../items.md). Menu icons may only show the item's appearance.
+Choose a recipe and indent the whole example beneath your plugin's item key. Follow the plugin's [naming and reload instructions](../items.md). If the item appears only as a menu icon, you can check its appearance there. To test what it does, you'll need a copy the player can use.
 
 ## Firework star
 
-Make a star with a red ball effect. A star takes a single `effect`.
+The star stores a single red ball effect under `effect`. If you're configuring a rocket with several bursts, use the `effects` list in the next recipe.
 
 ```yaml
 material: minecraft:firework_star
@@ -37,7 +37,7 @@ meta:
 
 ## Goat horn
 
-Choose the Sing instrument for this horn. Use an instrument ID rather than a sound event.
+This horn plays the Sing instrument. To change its call, choose a key from the instrument list below. A sound event ID won't work in this field.
 
 ```yaml
 material: minecraft:goat_horn
@@ -50,7 +50,7 @@ meta:
 
 ## Music disc
 
-Choose the Blocks jukebox entry and hide its tooltip line. This field takes a song ID.
+This example uses the Cat disc as the item, but a jukebox plays Blocks when the player inserts it. The `song` field selects the track, and `show-in-tooltip: false` hides the song title when the player hovers over the disc.
 
 ```yaml
 material: minecraft:music_disc_cat

@@ -42,13 +42,17 @@ A physical slot can show a different pet after a page turn. Use `click.slot()` f
 | `new Address.Keyed("pets:catalog", "buddy")` | The exact key as entries move or change order. |
 | `new Address.Positional("pets:catalog", 12)` | The absolute index before filtering or paging. |
 
-The first provider argument selects keyed (`true`) or positional (`false`) identity. Keep keys unique, nonblank and stable across the dataset. Filtering hides an entry without returning its [deposit](deposits.md). Report permanent removal before reusing a key.
+Choose `true` for the first provider argument if a deposit should follow a pet when the list is sorted. Give every pet a unique, nonblank key and keep that key stable. Choose `false` if the item should stay at the same absolute position instead.
+
+Filtering a pet out of view leaves its [deposit](deposits.md) in the menu. If you permanently remove a pet, report the removal before you reuse its key so the next entry cannot inherit the previous pet's item.
 
 ## Load entries as needed
 
 **Eager providers** return the complete collection. Use `session.edit` to change it and `session.filter` to change what players see.
 
-**Lazy providers** fetch one page at a time. With `Region.lazy(true, 200, provider)`, the provider receives a viewer UUID, zero-based page and capacity, and has 200 ticks to respond. Return a `CompletionStage<Region.Page>` promptly. Supply entries and `hasNext`. Do blocking work on detached data and create items in the renderer on the main thread. Keep rendering free of menu mutations.
+**Lazy providers** fetch one page at a time. With `Region.lazy(true, 200, provider)`, each request tells your provider who is browsing (the viewer UUID), which page to load (starting at zero) and how many entries fit. The provider has 200 ticks to deliver the page.
+
+Return a `CompletionStage<Region.Page>` promptly so the server can keep running while you fetch the data. The page contains the entries and a `hasNext` flag that tells the menu whether another page is available. Do blocking work on a worker using data that is independent of live server objects. Create the items in the main-thread renderer and avoid changing the menu from inside that renderer.
 
 While loading, only that region and its controls freeze. Other regions remain usable. Use `session.refresh(id)` to retry a page or `session.refreshFromStart(id)` when a search changes. A new search clears the old mapping and starts at page zero. Older replies cannot overwrite newer results.
 

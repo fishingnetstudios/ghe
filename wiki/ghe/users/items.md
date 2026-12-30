@@ -14,11 +14,11 @@ icon:
     - '<gray>Return to spawn</gray>'
 ```
 
-Hover over the compass to see **Home** in gold and a gray description. Add another `-` line for more lore. Some menus supply their own display name or placeholders.
+After reloading, hover over the compass. You should see **Home** in gold with a gray description underneath. To add another line of lore, copy the indentation and dash from the first line. If the title looks different, check whether the menu supplies its own display name or fills in a placeholder.
 
 ## Find a recipe
 
-The remaining examples start at `material`. Indent the entire block under your item key. To combine settings for the same material, merge them under **one** `meta` section.
+The recipes below start at `material` so you can use them under whatever key your plugin expects. Indent the whole example beneath that key. If you combine two recipes for the same material, put their settings together under a single `meta` key.
 
 | Category | Jump to an example |
 | --- | --- |
@@ -47,7 +47,7 @@ meta:
   glint: true
 ```
 
-This gives eight apples the enchanted look. Omit `amount` for one. Choose a quantity the material can stack.
+The player sees a stack of eight apples with an enchanted shimmer. Leave out `amount` for a single apple. If you change the material, check that it can hold the quantity you chose in one stack.
 
 ## Enchantments and flags
 
@@ -78,6 +78,6 @@ Use the values your resource pack expects. A matching pack is needed to see a di
 
 [Reload your plugin](configure.md), then reopen the menu or obtain a fresh item. If the old value remains, [check the error path](troubleshooting.md).
 
-If an item contains only `serialized`, it is a saved snapshot. Back it up and use the plugin's editor or replace the entire value with a structured item. Mixing both formats fails.
+If the item contains only `serialized`, the plugin saved the entire item as a snapshot. Back it up before editing. You can use the plugin's item editor or replace the whole snapshot with a structured recipe. Adding `material` or `meta` alongside `serialized` will cause validation to fail.
 
 Check the [item fields](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/) and [metadata fields](https://fishingnetstudios.github.io/ghe/schemas/item-meta-config/) for version requirements. Omit unsupported settings even when the intended value is `false`.

@@ -1,6 +1,6 @@
 # Serve ConfigDoc over MCP
 
-Give assistants read-only access to your configuration schema. A Cloudflare Worker bundles one [export](export.md) and serves **Streamable HTTP** at `/mcp`. It can run locally without deploying the [static site](site.md).
+An assistant can use the Model Context Protocol (MCP) to look up the settings your plugin accepts. This example packages a [ConfigDoc export](export.md) in a Cloudflare Worker and makes it available through a read-only **Streamable HTTP** endpoint at `/mcp`. You can test the Worker locally even if you haven't published a [static site](site.md).
 
 The checks below use [Warps](../examples/warps.md), Ghe's example teleport plugin for developers. With your own export, substitute your server name, schema and property names.
 
@@ -40,7 +40,9 @@ Create `wrangler.jsonc`. Choose a unique deployment name, separate from any stat
 
 ## Test locally
 
-Run `pnpm exec wrangler dev --local`. In an MCP client or [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector), select Streamable HTTP. Connect to `http://127.0.0.1:8787/mcp`, adjusting the port to match Wrangler. Use a client that can reach your machine.
+Start the Worker with `pnpm exec wrangler dev --local` and leave it running while you test. In an MCP client or [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector), choose **Streamable HTTP** and connect to `http://127.0.0.1:8787/mcp`. If Wrangler reports a different port, use that port instead.
+
+The address `127.0.0.1` points to the machine running the client. Run the client on the same machine as Wrangler for this test. Once connected, try the calls below in order.
 
 | Tool | Input | Expected Warps result |
 | --- | --- | --- |
@@ -49,7 +51,7 @@ Run `pnpm exec wrangler dev --local`. In an MCP client or [MCP Inspector](https:
 | `get_schema` | `{"schemaId":"s1"}` using the ID returned for Settings | A property named `warps` |
 | `explain_property` | The search result's `schemaId` and `property` | The field description and type |
 
-Use IDs from the current export. Read `configdoc://overview` for the revision. A browser visit to the Worker root does not exercise MCP.
+Use the schema IDs returned by your running Worker. The example ID `s1` can change between exports. Read `configdoc://overview` and note the revision so you can compare it with the deployed copy. The schema calls above verify that the client can actually query MCP. Visiting the Worker root in a browser only tests that the Worker responds.
 
 ## Deploy remotely
 
@@ -61,4 +63,6 @@ pnpm exec wrangler login
 pnpm exec wrangler deploy
 ```
 
-Append `/mcp` to the printed HTTPS URL. Connect using [Streamable HTTP](https://developers.cloudflare.com/agents/model-context-protocol/protocol/transport/) and repeat the schema checks. Compare the revision with your local result before sharing the endpoint. Redeploy the Worker whenever the JSON changes.
+Append `/mcp` to the HTTPS URL Wrangler prints. Connect your client to that address using [Streamable HTTP](https://developers.cloudflare.com/agents/model-context-protocol/protocol/transport/) and repeat the schema checks. Before sharing the endpoint, confirm that `configdoc://overview` reports the same revision you tested locally.
+
+The Worker includes a copy of the JSON at build time. When you update the export, redeploy the Worker so clients see the new schema.

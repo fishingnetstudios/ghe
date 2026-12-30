@@ -4,7 +4,7 @@ Use a dictionary when keys come from the user. Use a schema when you know the fi
 
 ## Map without a file
 
-Config Core separates parsing from mapping. A parser supplies simple values, arrays and dictionaries. **Denormalization** builds Java objects from those values. **Normalization** returns a representation a writer can serialize.
+You can use Config even when the data is already in memory. A file parser normally supplies simple values, arrays and dictionaries. Here we'll build the dictionary ourselves and turn it into a Java object. Config calls that step **denormalization**. Going in the other direction, **normalization** turns the object back into values a writer can serialize.
 
 ```java
 class Label {
@@ -21,17 +21,19 @@ Label label = (Label) factory.getDenormalizer().denormalize(input, Label.class);
 Object output = factory.getNormalizer().normalize(label);
 ```
 
-Check that `label.title` equals `Lobby`. A schemaless dictionary carries arbitrary entries. A constrained dictionary restricts entries through its schema. Keep generic declarations on fields so nested values retain their target types. When converting between formats, check that the target writer supports the normalized values.
+After conversion, `label.title` should equal `Lobby`. A `SchemalessDictionary` accepts arbitrary keys, which is convenient for building the input by hand. If you need to restrict the entries, use a dictionary constrained by a schema.
+
+Keep the generic types on model fields so Config knows how to convert nested values. If you're moving data between file formats, also check that the destination writer can represent every value the normalizer produces.
 
 ## Control the round trip
 
-Use `enableNormalizerSetting` and `enableDenormalizerSetting` on the factory builder with the corresponding `SettingFlag` enum. Choose flags before sharing the factory.
+Choose the conversion options while building the factory, before you share it with the rest of the plugin. Use `enableNormalizerSetting` for values you write and `enableDenormalizerSetting` for values you read. Each method takes a flag from its corresponding `SettingFlag` enum.
 
 - `DEEP_CLONE` copies simple containers in either direction. It cannot detach a live Paper object.
 - On output, `IGNORE_DEFAULT_VALUES`, `IGNORE_EMPTY_ARRAY` and `IGNORE_EMPTY_DICTIONARY` can shorten generated files. Avoid these when an explicit empty value overrides an inherited one.
 - On input, `STRICT_NUMBER_PARSING` changes numeric conversion. Test the actual YAML scalars your host accepts. Keep validation enabled for server files.
 
-For instance, normalize an entry with an empty label list, write it through your chosen format writer, parse it again and check that the list is still empty. A defaulted list and a deliberately cleared list can mean different things.
+For example, imagine a menu inherits a list of labels. The server owner writes `[]` to clear it. If the writer omits that empty list, the inherited labels can reappear on the next load. To test this, normalize the entry, write it, read it back and check that the list is still empty.
 
 ## Choose the extension point
 
@@ -43,7 +45,9 @@ For instance, normalize an entry with an empty label list, write it through your
 | A type needs special construction | Configure `useInstanceAssembler` on the builder. |
 | A field only belongs on output, input or neither | Use `@Constant` for output only, `@Transient` for input only, or `@Exclude` for neither. |
 
-An adapter's `simplify` returns a simple value. Its `complexify` receives the target `Type`. For a duration stored in seconds, write whole seconds and reject fractions or out-of-range input if the model requires whole seconds. Test the round trip, including zero. Register adapters before building the factory and reuse it for nested schemas.
+Suppose your plugin stores a duration as a whole number of seconds. The adapter's `simplify` method writes that number. Its `complexify` method receives the target `Type` and converts the number back into a duration. Reject fractions and out-of-range inputs if your model only accepts whole seconds.
+
+Register the adapter before building the factory and reuse that factory for nested schemas. Test that a duration survives a write and reload, including the case where it is zero.
 
 ## Process one property
 
@@ -62,7 +66,7 @@ Keep validation separate from formatting. Use a factory validation registry for 
 
 ## Inject a map key
 
-For input `spawn: {name: Lobby}`, a root `@Fallback Map<String, Entry> entries` can collect the entry. Give `Entry` fields `String id` and `String name`. To populate `id` from `spawn`, configure the builder before `build()`.
+In `spawn: {name: Lobby}`, the identifier `spawn` appears only as a map key. A root field declared as `@Fallback Map<String, Entry> entries` can collect the entry. If each `Entry` also needs to know its own ID, give it `String id` and `String name` fields. Configure the builder before `build()` to copy the key into `id`.
 
 ```java
 builder.provideContext(new ContextProvider() {

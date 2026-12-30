@@ -19,7 +19,7 @@ command:
 2. Bind with the same route, including the leading slash. For example, use `naming.render().bind(interactions, "/pets reply")`.
 3. In the command handler, pass the sending player and both arguments to `interactions.reply(player, token, text)`. A return value of `false` means the reply did not match. Ask the player to use the current suggestion.
 
-Clicking fills the chat box with the route, a single-use token and any initial text. The player edits the answer and presses Enter. Treat the token as opaque. An older suggestion cannot answer a new opening. Commands may appear in server logs.
+When the player clicks the suggestion, the chat box fills with the command route, a single-use token and any initial text. The player can edit the answer before pressing Enter. Pass the token to Ghe unchanged. It identifies the current opening, which prevents a player from answering a new prompt with an old suggestion. Remember that commands can appear in server logs.
 
 ```mermaid
 sequenceDiagram
@@ -43,7 +43,9 @@ If any message uses `<reply>`, only marked spans suggest the command. Otherwise 
 
 The vanilla 1.21.4 and 26.3 chat boxes allow 256 UTF-16 code units. Subtract the route including its slash, two spaces and eight token characters. The initial value occupies part of the editable answer.
 
-For `/pets reply`, the budget is `256 - 11 - 2 - 8 = 235`. With `mediums: [command, book]`, a maximum of 235 selects the command and 236 selects the book. With only `command`, 236 fails binding even if the initial text is empty.
+For `/pets reply`, the route takes 11 units, leaving `256 - 11 - 2 - 8 = 235` for text. If you set `max-length` to 235, the command fits exactly.
+
+At 236, the choice depends on the alternatives you configured. With `mediums: [command, book]`, Ghe chooses the book. With only `command`, binding fails. Ghe reserves space for the longest permitted reply even when the initial text is empty.
 
 ## Opt into ordinary chat
 

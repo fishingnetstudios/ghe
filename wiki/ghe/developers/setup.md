@@ -1,8 +1,10 @@
 # Add Ghe to a Paper plugin
 
-Choose [embedded or standalone](../getting-started/install.md) before packaging. Target Java 21 and Paper API `1.21.4-R0.1-SNAPSHOT`. Keep Paper on the compile classpath only. Paper provides Adventure and Guava.
+Start by deciding what server owners will install. An [embedded or standalone](../getting-started/install.md) build uses the same Ghe API, but the choice determines which libraries belong in your plugin's JAR.
 
-Pick an available [Ghe package](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe). The examples use `0.1.1-SNAPSHOT`. For standalone, match the server's Ghe version.
+The examples target Java 21 and Paper API `1.21.4-R0.1-SNAPSHOT`. Keep Paper on the compile classpath only. The server already supplies Paper, Adventure and Guava at runtime.
+
+Choose a version available in [Ghe packages](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe). These examples use `0.1.1-SNAPSHOT`. If the server provides Ghe as a standalone plugin, compile against the version installed there.
 
 [Warps](../examples/warps.md) is Ghe's example teleport plugin for developers. Its two builds demonstrate how to package the same host in either mode. Use Ghe as the dependency in your own project.
 
@@ -48,7 +50,9 @@ tasks.shadowJar {
 }
 ```
 
-Use your own relocation prefix. Run `./gradlew shadowJar` and install the shaded JAR. On Windows use `.\gradlew.bat`. For **standalone**, use `compileOnly` for Ghe, remove these relocations and omit Shadow if you have nothing else to bundle. Add the dependency below.
+For an **embedded** build, replace `example.host.lib` with a prefix from your plugin's package. Run `./gradlew shadowJar` or `.\gradlew.bat shadowJar` on Windows. Install the shaded JAR that the task produces.
+
+For a **standalone** build, change Ghe's dependency from `implementation` to `compileOnly` and remove the three relocation rules. You can drop Shadow altogether if you have no other libraries to bundle. Then [declare Ghe in the plugin descriptor](#declare-standalone-ghe) so Paper loads it first.
 
 ## Maven
 
@@ -87,7 +91,7 @@ Merge these entries into `pom.xml`. The default compile scope for Ghe is for emb
 </dependencies>
 ```
 
-In `~/.m2/settings.xml`, add this entry under `servers` twice, once for each GitHub repository ID.
+Maven looks up credentials by repository ID. Add two copies of the following `server` entry inside `servers` in `~/.m2/settings.xml`. Use `github-ghe` for one ID and `github-config` for the other so Maven can download both packages.
 
 ```xml
 <server>
@@ -144,11 +148,11 @@ dependencies:
       join-classpath: true
 ```
 
-Keep shared API calls out of bootstrap. Use the shared Config classes so Ghe and the host see the same types.
+Wait until the plugin is enabled before calling the shared API. Use the Config classes provided by the shared installation so that your host and Ghe agree on the types passed between them.
 
 ## Verify the artifact
 
-Inspect `jar tf your-plugin.jar`. Embedded builds should contain relocated Ghe, Config and JetBrains annotations. Standalone builds should contain no private Ghe or Config. Check that neither bundles Paper, Adventure or Guava.
+Run `jar tf your-plugin.jar` on the file you plan to distribute. In an embedded build, look under your relocation prefix for Ghe, Config and JetBrains annotations. In a standalone build, check that no private copy of Ghe or Config slipped into the JAR. In both modes, leave Paper, Adventure and Guava to the server.
 
 An embedded host can select a compatible `io.github.fishingnetstudios.config:config-core` via a Gradle dependency constraint or Maven `dependencyManagement`. Check the selection with `./gradlew dependencyInsight --dependency config-core --configuration runtimeClasspath` or `mvn dependency:tree`. Load an annotated schema on the server before shipping.
 

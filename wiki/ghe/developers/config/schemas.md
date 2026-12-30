@@ -1,6 +1,6 @@
 # Design schemas and validation
 
-Use a class for known settings and a typed map for names chosen by server owners. For example, `Map<String, Warp> warps` lets each destination have the same required fields.
+A server owner might add any number of destinations, each with a name you cannot predict. Use a map for those names and a class for the settings each destination needs. In `Map<String, Warp> warps`, each key names a destination and each `Warp` follows the same schema.
 
 ```yaml
 warps:
@@ -21,17 +21,21 @@ With `NamingPolicy.KEBAB_CASE`, `cooldownSeconds` maps to `cooldown-seconds`. Th
 | Check a field | `@Validate("notNull")` or a registered expression. Keep validation non-silent for user input. |
 | Capture unmatched keys | One `@Fallback` map for intentional extensions. Otherwise report typos. |
 
-Inspect `factory.getSchema(Settings.class)` when resolving external names. Scope cached schemas to that factory. Check inherited names and aliases for collisions. Preserve generic types such as `List<Warp>` and `Map<String, List<Warp>>` so nested entries can be converted.
+When you need the YAML name of a field, inspect `factory.getSchema(Settings.class)`. Two factories can use different naming policies, so keep any cached schema with the factory that created it. Check that inherited fields and aliases do not resolve to the same external name.
+
+Keep the type arguments in declarations such as `List<Warp>` and `Map<String, List<Warp>>`. They tell Config which Java type to create for each nested entry.
 
 ## Keep bad input visible
 
-Track which keys were supplied before conversion. Reject malformed supplied values in converters, since null assignments may be skipped for optional or primitive fields. Preserve valid empty lists, false and zero. Check complete child models before parent constraints, including default values. Use the spelling the author supplied and the failing list index in diagnostics.
+Record which keys the author supplied before converting values. If a converter returns null for malformed input, Config may skip the assignment to an optional or primitive field. The initializer can then hide the mistake. Reject the invalid value during conversion and preserve valid choices such as `0`, `false` and an empty list.
+
+Validate each child model, including its defaults, before checking rules that depend on several children. When reporting a problem, use the spelling from the file and include the failing list index so the author can find the entry.
 
 For multiple files, resolve references before [publication](../lifecycle.md). Test a reload after removing an override to ensure a fresh model restores its default.
 
 ## Select a subtype
 
-A discriminator selects a registered shape. For this model, input `version: 1` selects `RouteV1`. These declarations use Config's `meta` annotations.
+When several versions of a record share a base class, one field can tell Config which class to create. That field is called the **discriminator**. In this example, `version: 1` selects `RouteV1`. Both annotations come from Config's `meta` package.
 
 ```java
 class Route {
@@ -44,6 +48,6 @@ class RouteV1 extends Route {
 }
 ```
 
-Register `factory.getShapeRegistry().register(RouteV1.class)` before mapping a `Route`. Use the Java discriminator field name even if its external name differs. Validate unknown versions explicitly when the base type is usable on its own. Register the same shapes for export.
+Register the subtype with `factory.getShapeRegistry().register(RouteV1.class)` before mapping a `Route`. The discriminator refers to the Java field name even if the YAML key is different. If the base class can be used on its own, explicitly reject unsupported versions so a typo cannot silently load as a base `Route`. Register the same shapes when exporting the schema.
 
 See [conversion and extensions](conversion.md) for dynamic keys and custom types.

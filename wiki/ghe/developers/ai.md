@@ -4,7 +4,7 @@
 
 Open your plugin project in your coding assistant. Add a local copy of the server files relevant to the task, such as a menu layout and its message catalog. Remove credentials and player data first. The assistant can then compare your shipped defaults with the keys and placeholders your server actually uses.
 
-Choose a task you repeat, such as adding a configurable menu button. Start a chat in the project and use the prompt below.
+Choose a task you repeat, such as adding a configurable menu button. The skill you create will teach the assistant how your project handles that task. Start a chat in the project, then follow the instructions for your assistant before pasting the prompt below.
 
 | Assistant | How to start |
 | --- | --- |
@@ -65,7 +65,7 @@ Show that a rejected reload leaves the working icon in place.
 
 {% endprompt %}
 
-Compare the patch with [Paper models](config/paper.md) and [menu binding](interaction.md). Open the menu after a valid edit and after a rejected edit. Check both the tooltip and the click action.
+Compare the patch with the guides to [Paper models](config/paper.md) and [menu binding](interaction/menus.md). Try a valid icon change and check that the tooltip updates while the button still performs the same action. Then try an invalid material. After the rejected reload, reopen the menu and check that the last working icon and action are still in place.
 
 ## Share the right references
 

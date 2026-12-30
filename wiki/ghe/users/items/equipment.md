@@ -1,10 +1,10 @@
 # Armor, tools and weapons
 
-Copy one block under your plugin's item key. Keep the indentation shown and match your plugin's [naming and reload instructions](../items.md). Menu icons may only show the item's appearance.
+Choose a recipe and indent the whole example beneath your plugin's item key. Follow the plugin's [naming and reload instructions](../items.md). If the item appears only as a menu icon, you can check its appearance there. To test what it does, you'll need a copy the player can use.
 
 ## Leather armor
 
-Dye the chestplate brown. Keep the quotes around hex colors so YAML reads the color.
+This leather chestplate is dyed brown. Keep the hex color in quotes because YAML treats an unquoted `#` after a space as the start of a comment.
 
 ```yaml
 material: minecraft:leather_chestplate
@@ -17,7 +17,7 @@ meta:
 
 ## Armor trim
 
-Give the chestplate a gold Coast trim. The inner material sets the trim color.
+The first `material` selects the diamond chestplate. The `material` inside `armor-trim` gives the Coast pattern its gold color. Change only the second value to try another trim color.
 
 ```yaml
 material: minecraft:diamond_chestplate
@@ -46,7 +46,7 @@ meta:
 
 ## Shield
 
-Add a black circle to a red shield. Keep `shield` and `banner` side by side under the same `meta`.
+The `shield` section sets the red background, and `banner` adds a black circle. Both belong directly under `meta`, so align them at the same indentation level.
 
 ```yaml
 material: minecraft:shield
@@ -63,7 +63,7 @@ meta:
 
 ## Crossbow
 
-Start with an arrow loaded. Each projectile is a nested item.
+The crossbow comes loaded with an arrow. Each entry in `projectiles` describes an item, so the arrow has its own `material` inside the list.
 
 ```yaml
 material: minecraft:crossbow
@@ -77,7 +77,7 @@ meta:
 
 ## Durability and repair
 
-Start four durability points below the maximum. Repair cost is a separate anvil setting.
+This pickaxe starts with four points of damage out of a maximum of 2,200. The `repair.cost` value applies to anvil work and leaves the starting damage unchanged.
 
 ```yaml
 material: minecraft:diamond_pickaxe
@@ -93,7 +93,7 @@ meta:
 
 ## Mining rules
 
-Mine stone faster than other pickaxe blocks. Put specific rules first and omit the leading `#` from tags.
+Stone matches both rules, so put the rule for stone first. It sets the speed to `8`, while the broader pickaxe rule sets it to `4` for other matching blocks. The `tag` field already identifies a block tag, so omit the leading `#`.
 
 ```yaml
 material: minecraft:diamond_pickaxe

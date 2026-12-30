@@ -1,6 +1,6 @@
 # Maps, containers and blocks
 
-Copy one block under your plugin's item key. Keep the indentation shown and match your plugin's [naming and reload instructions](../items.md). Menu icons may only show the item's appearance.
+Choose a recipe and indent the whole example beneath your plugin's item key. Follow the plugin's [naming and reload instructions](../items.md). If the item appears only as a menu icon, you can check its appearance there. To test what it does, you'll need a copy the player can use.
 
 ## Compass
 
@@ -22,7 +22,7 @@ meta:
 
 ## Filled map
 
-Add a red marker. Replace `7` with an existing map ID on your server.
+This example adds a red marker to an existing map. Replace `7` with the map ID from your server, then adjust the marker's `x` and `z` coordinates.
 
 ```yaml
 material: minecraft:filled_map
@@ -41,7 +41,7 @@ meta:
 
 ## Bundle
 
-Put a named compass inside the bundle. Indent the name under the nested item.
+The bundle contains a compass named **Trail finder**. Indent `name` under the compass entry so it labels the compass inside the bundle.
 
 ```yaml
 material: minecraft:bundle
@@ -56,7 +56,7 @@ meta:
 
 ## Shulker box
 
-Put two apples in the fourth slot. Slot numbering starts at zero.
+The first slot is numbered `0`, so `slot: 3` puts the two apples in the fourth slot of the shulker box.
 
 ```yaml
 material: minecraft:shulker_box
@@ -89,7 +89,7 @@ meta:
 
 ## Spawner
 
-Configure a zombie spawner. Set the minimum and maximum delays in ticks.
+The spawner produces zombies. Its minimum and maximum delays are measured in ticks. At 20 ticks per second, the values below set a delay range of four to eight seconds.
 
 ```yaml
 material: minecraft:spawner
@@ -106,7 +106,7 @@ meta:
 
 ## Block properties
 
-Specify north-facing stairs. Keep block property values as strings, including `'false'`.
+These stairs face north and are dry. Block properties take text values, so keep the quotes around `'false'` to prevent YAML from reading it as a Boolean.
 
 ```yaml
 material: minecraft:oak_stairs

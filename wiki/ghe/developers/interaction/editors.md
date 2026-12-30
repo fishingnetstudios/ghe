@@ -15,9 +15,11 @@ command:
   messages: ["<reply>Enter your answer</reply>"]
 ```
 
-Capture starts at zero and includes the last index. With `1`, typing **Buddy** and **Collie** returns `Buddy\nCollie`. A blank first line still contributes the newline. The default index is `0`.
+The first line is numbered `0`. The capture setting includes the last index you specify, so `1` captures both the first and second lines. If the player enters **Buddy** and **Collie**, the result is `Buddy\nCollie`. Even if the first line is blank, the newline remains. Leave the setting out to capture only the first line.
 
-Supply at most four lines. Omitted lines, `[]` and `[""]` each give one blank input line. Keep every captured line exactly `""`, or `Component.empty()` in Java. Spaces and formatting tags count as content. Place hints after the captured lines. With the default Java naming policy the field is `captureInputUntilIndex`.
+A sign has up to four lines. If you omit `lines`, supply `[]` or use `[""]`, the player gets one blank input line. Every line you want to capture must be exactly `""` in YAML or `Component.empty()` in Java. Spaces and formatting tags count as content, so put hints after the last input line.
+
+The example uses kebab-case. With Config's default Java naming policy, spell the field `captureInputUntilIndex`.
 
 ## Account for sign support
 

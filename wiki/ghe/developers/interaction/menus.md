@@ -36,7 +36,7 @@ The flow creates a fresh session with a 1,200-tick timeout. **Go back** returns 
 
 ## Handle a click
 
-Ghe tries the physical slot handler (`slot`), then the matching `action`, then `onClick` for the whole menu. Missing handlers pass. If all pass, Ghe runs the built-in action or attempts permitted movement.
+Ghe starts with the handler for the exact slot the player clicked (`slot`). If that handler passes, Ghe tries the matching `action` and then the menu's `onClick` handler. It skips any handler you haven't registered. Only when all three stages pass does Ghe run the built-in action or attempt to move an item.
 
 ```mermaid
 flowchart TD
@@ -55,7 +55,9 @@ flowchart TD
 | `Menu.Decision.transfer()` | Request movement under the slot rules and skip navigation. |
 | `Menu.Decision.go(transition)` | Navigate or finish without moving items. |
 
-Check permissions in the handler that performs the operation. A slot handler can finish the click before `onClick` runs. After changing the display, return `stay()` if the work is complete. A redraw or a new page request can invalidate the click for later handlers and movement.
+A slot handler can finish processing a click before `onClick` runs. That's why the handler that performs an operation needs to check permissions itself.
+
+If your handler has already done the work and updated the display, return `stay()`. A redraw or a new page request can change what the slot represents, so later handlers and transfers may no longer apply to that click.
 
 Built-in actions include `ghe:close` for cancellation, `ghe:interrupt` for a requested interruption and `ghe:previous-page` and `ghe:next-page` for [regions](regions.md). Use `click.action()` and `click.target()` to inspect them before they run.
 

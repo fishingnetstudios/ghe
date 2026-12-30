@@ -2,15 +2,17 @@
 
 Open your plugin's folder under `plugins/`. Look up the file and setting in **that plugin's guide**. If you want to change a menu icon, for example, look for an item setting such as `icon` under the button you want to edit.
 
-1. Back up the file. Find the existing entry and note its indentation. Each level of spaces groups settings under the line above.
+1. Back up the file, then find the entry you want to change. Look at the spaces before each line. Settings indented beneath a button belong to that button, so moving a line can change which button it affects.
 2. [Ask an assistant for a small edit](ai.md) or [choose an item recipe](items.md). Keep the surrounding key and match the file's spelling, including dashes and capital letters.
 3. Save the file. Use the plugin's documented reload command or restart the server. Reopen the affected screen. If nothing changed, [check the console error](troubleshooting.md).
 
 ## Change text safely
 
-For a setting that accepts MiniMessage, `'<gold>Home</gold>'` displays Home in gold. Keep the plugin's placeholders intact. Quote text containing `#` or a colon followed by a space. A line beginning with `- ` adds a list entry.
+If a setting accepts MiniMessage, `'<gold>Home</gold>'` displays **Home** in gold. You can change the words around a placeholder such as `<warp>`, but keep its name intact so the plugin can insert the destination.
 
-For translated messages, edit the file for the player's language. A more specific translation can take precedence over the default.
+YAML gives some punctuation a special meaning. Quote text that contains `#` or a colon followed by a space. When you add another line to a list, start it with `- ` and line it up with the other entries.
+
+To change a translation, check which language the player uses. For example, a German message can override the English default, so editing the default alone may leave the German text unchanged.
 
 ## Choose a sound or particle
 

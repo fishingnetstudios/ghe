@@ -24,7 +24,9 @@ Ghe targets Paper 1.21.4 and later. The Warps example uses Paper 1.21.4 with Jav
 | Runs out of time | The current caller receives an interruption with `TIMEOUT` and decides whether to continue. |
 | Disconnects, changes world or dies | Ghe ends the stack. A reconnect starts with no saved session. |
 
-A forced end closes the whole stack without running the waiting continuations or root completion handler. This also applies to `end(player)`, invalidation, shutdown and detected external takeovers. Put cleanup in `Session.close()` so it runs even if opening failed partway through. Check [deposit recovery](deposits.md) for death and inventory overflow.
+When Ghe ends the entire stack, it closes the sessions without calling the waiting continuations or the root completion handler. This happens when you call `end(player)`, invalidate the service or shut it down. It can also happen when Ghe detects another plugin taking over the screen.
+
+Put cleanup in `Session.close()` so it still runs when a result never reaches the caller or the session opens only partway. See [deposit recovery](deposits.md) for what happens to items on death or when the player's inventory is full.
 
 ## Account for other plugins
 

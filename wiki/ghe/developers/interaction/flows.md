@@ -48,7 +48,9 @@ interactions.open(player, confirm, player.getUniqueId(), result -> {
 
 Run the command three times, choosing green, red and then Escape. Expect **Yes**, **No** and **No answer** respectively. Before granting a pet, check that the result is a successful `true` and that the player still has permission and space.
 
-If a root already owns the player, the new request can return `STACK_OCCUPIED`. Leave the existing interaction alone and let the player try again later. An offline player or unavailable service can also interrupt startup. To ask a question from an existing menu, [push a child flow](navigation.md).
+If the player already has an interaction in progress, a second root request can return `STACK_OCCUPIED`. Let the player finish and try again later. If you meant to ask a question from the current menu, [push a child flow](navigation.md) so the player can return to it.
+
+The player may also have gone offline or the service may have become unavailable before the request runs. In either case, check the interruption reason before deciding whether to offer a retry.
 
 ## Reload and disable
 

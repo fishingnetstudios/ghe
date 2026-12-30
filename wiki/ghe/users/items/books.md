@@ -1,10 +1,10 @@
 # Books, banners and heads
 
-Copy one block under your plugin's item key. Keep the indentation shown and match your plugin's [naming and reload instructions](../items.md). Menu icons may only show the item's appearance.
+Choose a recipe and indent the whole example beneath your plugin's item key. Follow the plugin's [naming and reload instructions](../items.md). If the item appears only as a menu icon, you can check its appearance there. To test what it does, you'll need a copy the player can use.
 
 ## Writable book
 
-Give the player an editable book. Each list entry starts a plain-text page.
+Players can keep editing this book after they receive it. Each entry under `pages` starts a new page and contains plain text.
 
 ```yaml
 material: minecraft:writable_book
@@ -19,7 +19,7 @@ meta:
 
 ## Written book
 
-Create a signed book with two pages. Keep the title and author plain. Pages accept formatted text.
+Use a written book when you want players to read a finished, signed copy. The title and author are plain text, while the two pages can include formatting.
 
 ```yaml
 material: minecraft:written_book
@@ -37,7 +37,7 @@ meta:
 
 ## Enchanted book
 
-Store Sharpness III for use at an anvil. Regular `enchantments` apply directly to the item.
+This book stores Sharpness III so the player can transfer it to another item at an anvil. Use the regular `enchantments` field when you want the enchantment to apply directly to the item you're configuring.
 
 ```yaml
 material: minecraft:enchanted_book
@@ -82,7 +82,9 @@ meta:
 
 ## Player head
 
-Replace the sample UUID and name with the intended profile. The sound applies when the head sits on a note block. For a specific skin, add `textures` beside `uuid` with the profile's Base64 textures value. Ghe does not fetch a skin from a name, URL or texture ID.
+Replace the sample UUID and name with the player's profile details. If you want a specific skin, add `textures` alongside `uuid` and paste the profile's Base64 textures value. Ghe cannot look up the skin from a name, URL or texture ID.
+
+The sound setting takes effect when the head sits on a note block. Place it there to test the sound separately from the skin.
 
 ```yaml
 material: minecraft:player_head

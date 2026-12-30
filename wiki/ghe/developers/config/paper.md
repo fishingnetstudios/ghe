@@ -1,6 +1,6 @@
 # Use Ghe’s Paper models
 
-Declare an `ItemStackConfig`, `LocationConfig` or `SoundConfig` directly on a Config model. Register [Ghe adapters](basics.md) and validate the whole candidate before use. The [Warps example plugin](../../examples/warps.md) uses all three for a teleport destination.
+A teleport destination needs a location, a menu icon and a sound to play on arrival. You can represent these directly in your Config model with `LocationConfig`, `ItemStackConfig` and `SoundConfig`. The following YAML shows how the three fields fit together in a [Warps](../../examples/warps.md) destination. Register the [Ghe adapters](basics.md) and validate all three fields before making the destination available.
 
 ```yaml
 destination:
@@ -26,9 +26,11 @@ On the appropriate owner, render an icon for the current destination. Pass user 
 ItemStack display = icon.render(Placeholder.unparsed("warp", warpName));
 ```
 
-Call `destination.resolve()` on the world owner when the player travels. It creates a fresh location and throws `IllegalStateException` if the world is unavailable. Handle that failure and recheck the player before teleporting. Use `arrival.create()` for the Adventure sound after success.
+A world that was available during configuration loading may be unavailable when the player clicks. Call `destination.resolve()` on the world's owning thread at travel time. It returns a fresh location or throws `IllegalStateException` if the world is unavailable. Handle that failure and recheck the player before teleporting. Once the teleport succeeds, use `arrival.create()` to create the Adventure sound.
 
-For configuration authors, link [item recipes](../../users/items.md) and the [full schema](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/). Prefer typed fields for portable items. Native `components` values depend on server support. Avoid assigning the same component through two representations. Validate requested capabilities before replacing a snapshot.
+Use typed item fields when the same file needs to work across server versions. Native `components` values depend on the running server. Choose one representation for each component and check that the server supports the requested features before replacing the active configuration.
+
+Point server owners to the [item recipes](../../users/items.md) for examples and the [full schema](https://fishingnetstudios.github.io/ghe/schemas/item-stack-config/) for field details.
 
 ## Tag an item
 
@@ -45,4 +47,4 @@ String destinationId = tag.get(display);
 
 ## Save an edited item
 
-Call `ItemStackCodec.capture(stack)` on the server owner to obtain detached YAML values. The codec uses a structured item when it can preserve the data. Otherwise it emits a single `serialized` Paper snapshot. Keep that field alone and test migration on a copy. [Warps](../../examples/warps.md) uses this pattern for display icons.
+Call `ItemStackCodec.capture(stack)` on the server's owning thread to get YAML values you can save separately from the live item. The codec writes structured fields when they can preserve all the data. Otherwise it writes a single `serialized` Paper snapshot. Leave that field on its own and test version migrations on a copy. [Warps](../../examples/warps.md) uses this approach to save display icons.

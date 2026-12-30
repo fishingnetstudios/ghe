@@ -24,7 +24,7 @@ We use [BCP 47 language tags](https://docs.oracle.com/en/java/javase/21/docs/api
 - `de` is the lowercase **ISO 639-1** language code for German.
 - `DE` is the uppercase **ISO 3166-1 alpha-2** country code for Germany.
 
-We map `de` to the file shared by all German speakers and `de-DE` to an optional file for German as used in Germany. This synchronous example assumes detached messages. Use `loadAsync` or `prepare` in the [reload workflow](lifecycle.md).
+We map `de` to the file shared by all German speakers and `de-DE` to an optional file for wording specific to Germany. The example loads synchronously because the templates need no live server data. In a running plugin, use `loadAsync` or `prepare` as part of the [reload workflow](lifecycle.md) to keep file reads off the tick thread.
 
 ```java
 Map<Locale, Path> overrides = Map.of(
@@ -34,9 +34,11 @@ Translations<Messages> catalog = Translations.load(
         loader, Messages.class, folder.resolve("messages.yml"), overrides);
 ```
 
-For `de-DE`, start with the default, overlay `de`, then `de-DE`. Nested maps merge recursively. Lists replace whole lists. Empty values that pass validation remain empty. Never write inherited values into partial files.
+For a player using `de-DE`, Ghe starts with `messages.yml`, applies `messages-de.yml` and finally applies `messages-de-DE.yml` if it exists. Each file only needs to supply the values it changes. Leave inherited values out of the translation files so future edits to the defaults can reach them.
 
-Keep gameplay messages separate from Ghe diagnostics. For dynamic labels, use `Translations.dictionary(defaultPath, overrides)` with the label files' own override map. Dictionary keys retain their spelling. Typed catalogs use the factory's naming policy. Check required dynamic keys before publication.
+For nested maps, Ghe combines the entries at each level. A translated list replaces the whole default list. An empty value stays empty if the schema allows it.
+
+If server owners can add their own label keys, load the label files with `Translations.dictionary(defaultPath, overrides)` and a separate map of paths. A dictionary keeps each key exactly as written, while a typed model uses the factory's naming policy. Check that the labels your menu requires are present before publishing it. Keep both kinds of gameplay text separate from Ghe's diagnostic messages.
 
 ## Render for the recipient
 
@@ -47,7 +49,9 @@ TextTemplate message = catalog.select(player.locale()).arrived();
 player.sendMessage(message.render(Placeholder.unparsed("warp", warpName)));
 ```
 
-Use `message.plain(...)` for plain text. Test with `de-DE` and no regional file. With `warpName` set to `spawn`, the player should see `Du bist bei spawn angekommen.` The `failed` template still reads `Travel failed.` Reject a malformed override with its source path and keep the previous catalog.
+To check the fallback, select `de-DE` without creating a regional file. With `warpName` set to `spawn`, the player should see `Du bist bei spawn angekommen.` The `failed` template still reads `Travel failed.` because the German file only overrides `arrived`. Use `message.plain(...)` when you need the rendered words without formatting.
+
+Then try a malformed override. The reload should identify the file and setting that failed and leave the previous catalog in use.
 
 ## Diagnostic language codes
 
