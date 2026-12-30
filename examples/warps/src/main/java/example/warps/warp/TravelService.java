@@ -33,7 +33,7 @@ public final class TravelService {
 
   public int travel(Player player, String name, Settings.Warp warp, Snapshot snapshot) {
     UUID id = player.getUniqueId();
-    Messages messages = snapshot.messages().select(player.locale());
+    Messages messages = snapshot.messages(player);
     long now = System.nanoTime();
     travels.values().removeIf(travel -> travel.finished && travel.deadline - now <= 0);
     Travel current = travels.get(id);

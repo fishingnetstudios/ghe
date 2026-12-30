@@ -1,0 +1,4 @@
+arrived: '<green><warp> に到着しました。</green>'
+cooldown: '<yellow>このワープを再び使うには <seconds> 秒お待ちください。</yellow>'
+unavailable: '<red>移動先を利用できません。</red>'
+failed: '<red>テレポートに失敗しました。</red>'

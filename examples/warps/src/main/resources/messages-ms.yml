@@ -1,0 +1,4 @@
+arrived: '<green>Anda telah tiba di <warp>.</green>'
+cooldown: '<yellow>Tunggu <seconds> saat sebelum menggunakan titik teleportasi ini semula.</yellow>'
+unavailable: '<red>Destinasi tidak tersedia.</red>'
+failed: '<red>Teleportasi gagal.</red>'

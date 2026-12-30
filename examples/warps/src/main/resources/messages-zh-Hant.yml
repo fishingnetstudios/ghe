@@ -1,0 +1,4 @@
+arrived: '<green>已抵達<warp>。</green>'
+cooldown: '<yellow>請等待 <seconds> 秒後再使用此傳送點。</yellow>'
+unavailable: '<red>目的地無法使用。</red>'
+failed: '<red>傳送失敗。</red>'

@@ -1,0 +1,4 @@
+arrived: '<green>Je bent aangekomen bij <warp>.</green>'
+cooldown: '<yellow>Wacht <seconds> s voordat je deze warp opnieuw gebruikt.</yellow>'
+unavailable: '<red>De bestemming is niet beschikbaar.</red>'
+failed: '<red>Teleporteren mislukt.</red>'

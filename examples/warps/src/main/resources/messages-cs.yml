@@ -1,0 +1,4 @@
+arrived: '<green>Jste na místě: <warp>.</green>'
+cooldown: '<yellow>Před dalším použitím tohoto bodu počkejte <seconds> s.</yellow>'
+unavailable: '<red>Cíl není dostupný.</red>'
+failed: '<red>Teleportace se nezdařila.</red>'

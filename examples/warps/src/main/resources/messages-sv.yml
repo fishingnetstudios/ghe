@@ -1,0 +1,4 @@
+arrived: '<green>Du har anlänt till <warp>.</green>'
+cooldown: '<yellow>Vänta <seconds> s innan du använder den här teleporteringspunkten igen.</yellow>'
+unavailable: '<red>Destinationen är inte tillgänglig.</red>'
+failed: '<red>Teleporteringen misslyckades.</red>'

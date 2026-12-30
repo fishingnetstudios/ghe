@@ -1,0 +1,4 @@
+arrived: '<green><warp> hedefine ulaştınız.</green>'
+cooldown: '<yellow>Bu ışınlanma noktasını tekrar kullanmak için <seconds> saniye bekleyin.</yellow>'
+unavailable: '<red>Hedef kullanılamıyor.</red>'
+failed: '<red>Işınlanma başarısız oldu.</red>'

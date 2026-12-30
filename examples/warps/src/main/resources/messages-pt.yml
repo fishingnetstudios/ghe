@@ -1,0 +1,4 @@
+arrived: '<green>Você chegou a <warp>.</green>'
+cooldown: '<yellow>Aguarde <seconds> s para usar este ponto de teleporte novamente.</yellow>'
+unavailable: '<red>O destino está indisponível.</red>'
+failed: '<red>Falha no teleporte.</red>'

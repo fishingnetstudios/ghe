@@ -1,0 +1,4 @@
+arrived: '<green><warp>에 도착했습니다.</green>'
+cooldown: '<yellow>이 워프를 다시 사용하려면 <seconds>초 기다리세요.</yellow>'
+unavailable: '<red>목적지를 이용할 수 없습니다.</red>'
+failed: '<red>순간이동에 실패했습니다.</red>'

@@ -1,2 +1,4 @@
 arrived: '<green>Đã đến <warp>.</green>'
+cooldown: '<yellow>Vui lòng chờ <seconds> giây trước khi dùng lại điểm dịch chuyển này.</yellow>'
 unavailable: '<red>Điểm đến chưa sẵn sàng.</red>'
+failed: '<red>Dịch chuyển thất bại.</red>'

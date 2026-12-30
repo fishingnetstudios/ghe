@@ -1,0 +1,4 @@
+arrived: '<green>Вы прибыли в точку <warp>.</green>'
+cooldown: '<yellow>Подождите <seconds> с, прежде чем снова использовать эту точку.</yellow>'
+unavailable: '<red>Место назначения недоступно.</red>'
+failed: '<red>Не удалось телепортироваться.</red>'

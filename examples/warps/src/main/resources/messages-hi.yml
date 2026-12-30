@@ -1,0 +1,4 @@
+arrived: '<green>आप <warp> पर पहुँच गए हैं।</green>'
+cooldown: '<yellow>इस वॉर्प को फिर से इस्तेमाल करने से पहले <seconds> सेकंड रुकें।</yellow>'
+unavailable: '<red>गंतव्य उपलब्ध नहीं है।</red>'
+failed: '<red>टेलीपोर्ट नहीं हो सका।</red>'

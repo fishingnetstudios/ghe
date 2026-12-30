@@ -1,0 +1,4 @@
+arrived: '<green>Saavuit kohteeseen <warp>.</green>'
+cooldown: '<yellow>Odota <seconds> s ennen kuin käytät tätä siirtymäpistettä uudelleen.</yellow>'
+unavailable: '<red>Kohde ei ole käytettävissä.</red>'
+failed: '<red>Teleporttaus epäonnistui.</red>'

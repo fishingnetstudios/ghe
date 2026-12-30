@@ -11,6 +11,8 @@ import io.github.fishingnetstudios.ghe.config.ConfigLoader;
 import io.github.fishingnetstudios.ghe.config.adapter.GheAdapters;
 import io.github.fishingnetstudios.ghe.i18n.Translations;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,6 +21,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Shares the Warps schema settings between the plugin and ConfigDoc CLI. */
 public final class WarpsConfig {
+  private static final List<String> LANGUAGES =
+      List.of(
+          "cs", "de", "es", "fi", "fr", "hi", "id", "it", "ja", "ko", "ms", "nl", "pl", "pt", "ru",
+          "sv", "ta", "tr", "vi", "zh-Hans", "zh-Hant");
+
   private WarpsConfig() {}
 
   public static ConfigLoader loader() {
@@ -64,15 +71,10 @@ public final class WarpsConfig {
 
   public static Prepared<Snapshot> prepare(JavaPlugin plugin, ConfigLoader loader, Path folder) {
     for (String path :
-        List.of(
-            "warps.yml",
-            "settings.yml",
-            "messages.yml",
-            "messages-vi.yml",
-            "menus/warps.yml",
-            "menus/labels.yml",
-            "menus/labels-vi.yml"))
+        List.of("warps.yml", "settings.yml", "messages.yml", "menus/warps.yml", "menus/labels.yml"))
       ConfigLoader.copyDefault(folder.resolve(path), () -> plugin.getResource(path));
+    Map<Locale, Path> messageFiles = locales(folder, "messages");
+    Map<Locale, Path> labelFiles = locales(folder, "menus/labels");
     Prepared.Builder builder = new Prepared.Builder();
     WarpData data = WarpData.read(builder, loader, folder.resolve("warps.yml"));
     Defaults defaults =
@@ -82,14 +84,12 @@ public final class WarpsConfig {
     Translations<Messages> messages =
         builder.include(
             Translations.prepare(
-                loader,
-                Messages.class,
-                folder.resolve("messages.yml"),
-                locales(folder, "messages")));
+                loader, Messages.class, folder.resolve("messages.yml"), messageFiles));
     Translations<Map<String, Object>> labels =
-        Translations.dictionary(
-            folder.resolve("menus/labels.yml"), locales(folder, "menus/labels"));
-    for (Locale locale : List.of(Locale.ENGLISH, Locale.of("vi"), Locale.forLanguageTag("vi-VN"))) {
+        Translations.dictionary(folder.resolve("menus/labels.yml"), labelFiles);
+    List<Locale> locales = new ArrayList<>(labelFiles.keySet());
+    locales.add(Locale.ENGLISH);
+    for (Locale locale : locales) {
       Map<String, Object> values = labels.select(locale);
       for (String key :
           List.of(
@@ -147,12 +147,16 @@ public final class WarpsConfig {
     return builder.build(new Snapshot(data, messages, labels, defaults, screens));
   }
 
-  private static Map<Locale, Path> locales(Path folder, String base) {
-    return Map.of(
-        Locale.of("vi"),
-        folder.resolve(base + "-vi.yml"),
-        Locale.forLanguageTag("vi-VN"),
-        folder.resolve(base + "-vi-VN.yml"));
+  static Map<Locale, Path> locales(Path folder, String base) {
+    Map<Locale, Path> files = new LinkedHashMap<>();
+    for (String tag : LANGUAGES) {
+      String path = base + "-" + tag + ".yml";
+      ConfigLoader.copyDefault(
+          folder.resolve(path), () -> WarpsConfig.class.getResourceAsStream("/" + path));
+      files.put(Locale.forLanguageTag(tag), folder.resolve(path));
+    }
+    files.put(Locale.forLanguageTag("vi-VN"), folder.resolve(base + "-vi-VN.yml"));
+    return files;
   }
 
   static ConfigFactory createFactory() {
