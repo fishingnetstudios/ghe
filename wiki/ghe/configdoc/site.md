@@ -1,6 +1,6 @@
 # Publish a configuration reference
 
-Turn [configdoc.json](export.md) into a searchable site like [Warps ConfigDoc](https://fishingnetstudios.github.io/ghe/). Use Node.js 22.13+ and pnpm for the Warps example.
+Turn [configdoc.json](export.md) into a searchable site like the [configuration reference](https://fishingnetstudios.github.io/ghe/) for [Warps](../examples/warps.md), Ghe's example teleport plugin. Use Node.js 22.13+ and pnpm for the Warps example.
 
 ## Configure package access
 

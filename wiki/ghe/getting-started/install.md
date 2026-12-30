@@ -1,22 +1,20 @@
-# Install Ghe and a host
+# Check whether you need Ghe
 
-Start with the host's download instructions. Its build determines whether you need Ghe in your server's `plugins/` folder.
+If your plugin already works, [edit its settings](../users/configure.md). For a new installation, check the plugin's download page for **embedded** or **standalone**. The plugin you chose is the host.
 
-## Check your server
+| What the host says | What to install in `plugins/` |
+| --- | --- |
+| Embedded or bundled | Just the host plugin. Ghe is included. |
+| Standalone or requires Ghe | The host plugin and one compatible `ghe-<version>-plugin.jar` from [Ghe releases](https://github.com/fishingnetstudios/ghe/releases). |
 
-Ghe targets Paper 1.21.4 and later. Use Java 21 for Paper 1.21.4 and Java 25 for Paper 26.1 and later. Check [Paper's Java requirements](https://docs.papermc.io/paper/getting-started/) and the host's minimum version. Individual item features may require newer Paper versions.
+If the host doesn't specify a mode, check its required dependencies before downloading anything extra. On the Ghe release page, only the file ending in `-plugin.jar` supplies shared Ghe. Skip the example plugins and developer artifacts.
 
-## Choose one build of each host
+## Install or update
 
-| Mode | What to put in `plugins/` | Warps example |
-| --- | --- | --- |
-| Embedded | The host includes its own copy of Ghe. | `warps-<version>-all.jar` |
-| Standalone | Install the shared Ghe plugin once, plus each host that requires it. | `ghe-<version>-plugin.jar` and `warps-<version>-standalone.jar` |
+1. Check [Paper's Java requirements](https://docs.papermc.io/paper/getting-started/) and the host's minimum version. Ghe supports Paper 1.21.4 and later. Use Java 21 for Paper 1.21.4 and Java 25 for Paper 26.1 and later.
+2. Stop the server and back up the host's data folder. Replace the old host JAR with the build you chose. If several plugins require standalone Ghe, check that one version works for all of them.
+3. Start Paper and check the console for missing dependencies. Try the host's command or open its menu.
 
-1. Stop Paper and back up the host's data folder.
-2. For Warps, download the files from the [same release](https://github.com/fishingnetstudios/ghe/releases). Replace any previous Warps JAR. Both variants use the same name and data folder.
-3. Start Paper. Check the console for missing dependencies, then try [`/warps`](../examples/warps.md).
+An embedded plugin can run on a server with shared Ghe installed for other plugins. Its own copy stays embedded.
 
-An embedded host can run alongside other hosts that use shared Ghe. Installing the shared plugin won't switch an embedded host to standalone mode. The [library package](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe) is for developers.
-
-Edit the host's files to [customize a feature](../users/configure.md).
+Next, [find the host's configuration file](../users/configure.md). For server setup and plugin loading, see the [Paper documentation](https://docs.papermc.io/paper/).

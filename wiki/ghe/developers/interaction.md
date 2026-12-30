@@ -37,7 +37,7 @@ Start with `selection.<String>builder()` for a loaded `MenuConfig selection`. Bi
 
 - Repeat a region symbol to set page capacity. Bind the region ID in Java. Point `ghe:previous-page` and `ghe:next-page` at it with `target`.
 - Use `Region.eager` for local entries or `Region.lazy` for page futures. Return detached results and build items in the renderer. Retry with `refresh` or reset a search with `refreshFromStart`.
-- For editable slots, handle recovery of removed and overflowing stacks. Return true only after accepting the whole stack. Closing recovers hidden deposits too. See [Warps pickers](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/src/main/java/example/warps/interaction/picker/Pickers.java).
+- For editable slots, handle recovery of removed and overflowing stacks. Return true only after accepting the whole stack. Closing recovers hidden deposits too. The [Warps example plugin](../examples/warps.md) demonstrates this in [its item pickers](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/src/main/java/example/warps/interaction/picker/Pickers.java).
 
 ## Collect text
 

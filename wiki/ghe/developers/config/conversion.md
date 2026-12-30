@@ -1,6 +1,6 @@
 # Convert values and extend Config
 
-Use a dictionary when keys come from the user. Use a schema when you know the fields. You can combine both, as Warps does with a map of typed destinations.
+Use a dictionary when keys come from the user. Use a schema when you know the fields. You can combine both, as the [Warps example plugin](../../examples/warps.md) does with a map of teleport destinations.
 
 ## Map without a file
 

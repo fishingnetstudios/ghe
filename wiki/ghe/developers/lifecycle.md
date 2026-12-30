@@ -4,7 +4,7 @@ Your plugin owns the descriptor, entry point and active configuration. Configura
 
 ## Start once
 
-1. Use only bootstrap-safe APIs during bootstrap. Register commands once. Warps registers its command tree during enable.
+1. Use only bootstrap-safe APIs during bootstrap. Register commands once. The [Warps example plugin](../examples/warps.md) registers its teleport commands during enable.
 2. Build a [Config factory](config/basics.md) and load the first candidate. Leave a retry command available if loading fails. Gate gameplay on a valid snapshot.
 3. Create one [InteractionService](interaction.md) per host for menus and prompts. Open [ProxyMessaging](proxy.md) only for proxy features. Keep both across reloads.
 

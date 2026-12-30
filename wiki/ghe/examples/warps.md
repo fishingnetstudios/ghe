@@ -1,6 +1,8 @@
-# Explore Warps
+# Warps developer example
 
-Warps is a Paper host that turns configured destinations into a searchable travel menu. Both distributions use the same commands and files.
+Warps is an example Paper plugin for developers learning to integrate Ghe. It turns configured destinations into a searchable teleport menu. Compare the two builds on a test server or [read the example](https://github.com/fishingnetstudios/ghe/tree/main/examples/warps) without installing it. Other host plugins do not depend on Warps.
+
+Both builds use the same commands and data folder. Install only one Warps build at a time.
 
 ## Try both modes
 

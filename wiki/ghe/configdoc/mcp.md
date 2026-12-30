@@ -2,6 +2,8 @@
 
 Give assistants read-only access to your configuration schema. A Cloudflare Worker bundles one [export](export.md) and serves **Streamable HTTP** at `/mcp`. It can run locally without deploying the [static site](site.md).
 
+The checks below use [Warps](../examples/warps.md), Ghe's example teleport plugin for developers. With your own export, substitute your server name, schema and property names.
+
 ## Create a Worker project
 
 Use an empty directory and [configure the GitHub Packages scope](site.md) with access to the MCP package. Copy the reviewed export to `configdoc.json` in this directory.

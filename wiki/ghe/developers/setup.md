@@ -4,6 +4,8 @@ Choose [embedded or standalone](../getting-started/install.md) before packaging.
 
 Pick an available [Ghe package](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe). The examples use `0.1.1-SNAPSHOT`. For standalone, match the server's Ghe version.
 
+[Warps](../examples/warps.md) is Ghe's example teleport plugin for developers. Its two builds demonstrate how to package the same host in either mode. Use Ghe as the dependency in your own project.
+
 ## Give the build access
 
 Set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to a classic token with `read:packages` and access to Ghe and Config. Use environment variables or CI secrets. The running server needs neither credential.

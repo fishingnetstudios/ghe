@@ -4,13 +4,18 @@
 
 ## Getting started
 
-* [Install Ghe and a host](getting-started/install.md)
+* [Check whether you need Ghe](getting-started/install.md)
 
 ## For users
 
 * [Edit a plugin's configuration](users/configure.md)
 * [Edit YAML with AI](users/ai.md)
 * [Configure an item](users/items.md)
+  * [Armor, tools and weapons](users/items/equipment.md)
+  * [Books, banners and heads](users/items/books.md)
+  * [Potions, food and creatures](users/items/consumables.md)
+  * [Maps, containers and blocks](users/items/exploration.md)
+  * [Fireworks, horns and discs](users/items/effects.md)
 * [Troubleshoot an edit](users/troubleshooting.md)
 
 ## For developers
@@ -34,4 +39,4 @@
 
 ## Examples
 
-* [Explore Warps](examples/warps.md)
+* [Warps developer example](examples/warps.md)

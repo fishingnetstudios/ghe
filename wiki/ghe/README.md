@@ -1,15 +1,21 @@
 # Ghe
 
-Ghe helps Paper plugins load YAML, translate messages, build inventory menus, collect player input and talk to a proxy. The plugin providing the gameplay is the **host**. It decides which features you can configure.
+Ghe is a library for Paper plugins. It helps plugins load YAML, translate messages, build menus, collect player input and talk to a proxy. The plugin you use in game is the **host**. It decides which features and settings are available.
 
-| I want to… | Start here |
-| --- | --- |
-| Install a plugin that uses Ghe | [Choose the right JARs](getting-started/install.md) |
-| Change an icon or its tooltip | [Configure an item](users/items.md) |
-| Get help editing YAML | [Work with an AI assistant](users/ai.md) |
-| Build a Paper plugin | [Add Ghe to your build](developers/setup.md) |
-| Give a coding agent a plugin task | [Reuse the developer prompts](developers/ai.md) |
-| Give users a searchable schema | [Export ConfigDoc](configdoc/export.md) |
-| Try a working plugin | [Explore Warps](examples/warps.md) |
+## For server owners
 
-[Source](https://github.com/fishingnetstudios/ghe) · [Releases](https://github.com/fishingnetstudios/ghe/releases) · [Packages](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe) · [Warps configuration reference](https://fishingnetstudios.github.io/ghe/)
+Start with your plugin's installation instructions. If it's already running, go straight to its settings.
+
+- [Check whether you need Ghe](getting-started/install.md)
+- [Edit a plugin's configuration](users/configure.md) or [get help from AI](users/ai.md)
+- [Choose an item recipe](users/items.md) or [troubleshoot an edit](users/troubleshooting.md)
+
+[Paper documentation](https://docs.papermc.io/paper/) · [Minecraft Sound Explorer](https://misode.github.io/sounds/)
+
+## For plugin developers
+
+[Add Ghe to your build](developers/setup.md), [work with a coding agent](developers/ai.md) or [generate a configuration reference](configdoc/export.md).
+
+[Warps](examples/warps.md) is Ghe's example plugin for developers. It uses a teleport menu to demonstrate both packaging modes, typed configuration and player interactions. You can study its [generated reference](https://fishingnetstudios.github.io/ghe/) without installing it.
+
+[Source](https://github.com/fishingnetstudios/ghe) · [Releases](https://github.com/fishingnetstudios/ghe/releases) · [Packages](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe)

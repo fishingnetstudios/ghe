@@ -6,6 +6,8 @@ Export the same schemas your plugin loads. One `configdoc.json` can power a [sta
 
 ## Reproduce the Warps export
 
+[Warps](../examples/warps.md) is Ghe's example teleport plugin for developers. Use its compiled classes to try the export without running a server.
+
 Use Java 21 or a newer JDK that can load the compiled classes. Download the standalone [ConfigDoc CLI 2.0.1 JAR](https://github.com/fishingnetstudios/config/releases) and configure [package access](../developers/setup.md). From the [Ghe checkout](https://github.com/fishingnetstudios/ghe), run these commands. Replace the JAR path with your download. On Windows use `.\gradlew.bat`.
 
 ```sh

@@ -2,6 +2,8 @@
 
 Give a coding agent your host's build constraints once, then ask for one observable change at a time. The prompts below work with Codex, Claude Code or another assistant that can inspect your project. For server owners editing an existing plugin, share [Edit YAML with AI](../users/ai.md).
 
+For a working reference, point the agent to [Warps](../examples/warps.md), Ghe's example teleport plugin for developers. Ask it to adapt the integration to your host's own files and commands.
+
 ## Save the project context
 
 Replace the brackets and save this block in your host's `AGENTS.md` or your assistant's project instructions. In chat, paste it with the relevant build, descriptor and Java excerpts. Remove credentials and player data first.

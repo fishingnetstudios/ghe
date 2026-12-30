@@ -1,6 +1,6 @@
 # Troubleshoot an edit
 
-Read the first error from the host after loading. For a path like `warps.spawn.icon.material`, open the reported file and follow `warps`, then `spawn`, then `icon`. Change only `material` first.
+Read the first error from the host after loading. For a path like `buttons.home.icon.material`, open the reported file and follow `buttons`, then `home`, then `icon`. Change only `material` first.
 
 | Symptom | What to check |
 | --- | --- |

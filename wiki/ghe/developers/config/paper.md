@@ -1,6 +1,6 @@
 # Use Ghe’s Paper models
 
-Declare an `ItemStackConfig`, `LocationConfig` or `SoundConfig` directly on a Config model. Register [Ghe adapters](basics.md) and validate the whole candidate before use. These are the three parts of a Warps destination.
+Declare an `ItemStackConfig`, `LocationConfig` or `SoundConfig` directly on a Config model. Register [Ghe adapters](basics.md) and validate the whole candidate before use. The [Warps example plugin](../../examples/warps.md) uses all three for a teleport destination.
 
 ```yaml
 destination:
