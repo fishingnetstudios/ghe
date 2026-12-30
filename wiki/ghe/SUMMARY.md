@@ -1,27 +1,37 @@
 # Table of contents
 
-* [Welcome](README.md)
+* [Ghe](README.md)
 
-## Getting Started
+## Getting started
 
-* [Getting started](getting-started/getting-started.md)
-* [Quickstart](getting-started/quickstart.md)
-* [Your first project](getting-started/your-first-project.md)
+* [Install Ghe and a host](getting-started/install.md)
 
-## Core concepts
+## For users
 
-* [Core concepts](core-concepts/core-concepts.md)
-* [Workspaces and projects](core-concepts/workspaces-and-projects.md)
-* [Permissions](core-concepts/permissions.md)
+* [Edit a plugin's configuration](users/configure.md)
+* [Edit YAML with AI](users/ai.md)
+* [Configure an item](users/items.md)
+* [Troubleshoot an edit](users/troubleshooting.md)
 
-## Guides
+## For developers
 
-* [Guides](guides/guides.md)
-* [Custom domains](guides/custom-domains.md)
-* [Automations](guides/automations.md)
+* [Build a plugin with AI](developers/ai.md)
+* [Add Ghe to a Paper plugin](developers/setup.md)
+* [Start and reload a host](developers/lifecycle.md)
+* [Load typed YAML](developers/config/basics.md)
+  * [Design schemas and validation](developers/config/schemas.md)
+  * [Convert values and extend Config](developers/config/conversion.md)
+  * [Use Ghe’s Paper models](developers/config/paper.md)
+* [Translate messages and render templates](developers/translations.md)
+* [Build a player interaction](developers/interaction.md)
+* [Talk to a proxy](developers/proxy.md)
 
-## Reference
+## ConfigDoc
 
-* [Reference](reference/reference.md)
-* [Configuration](reference/configuration.md)
-* [Glossary](reference/glossary.md)
+* [Generate ConfigDoc from Java](configdoc/export.md)
+* [Publish a configuration reference](configdoc/site.md)
+* [Serve ConfigDoc over MCP](configdoc/mcp.md)
+
+## Examples
+
+* [Explore Warps](examples/warps.md)
