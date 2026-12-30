@@ -1,6 +1,6 @@
 # Edit YAML with AI
 
-For one change, paste a small excerpt into ChatGPT, Claude or Gemini. For several related files, work on a local copy with a desktop agent.
+For a small change, paste a short YAML excerpt into the AI assistant you prefer. The example below works as a starting point for ChatGPT, Claude, DeepSeek, Gemini, Mistral Vibe, Qwen or a locally hosted model. If the change spans several files, use an assistant that can work with a local copy of the configuration.
 
 ## Ask for one edit
 
@@ -28,7 +28,7 @@ Compare the answer with the [name and lore recipe](items.md). Paste only the cha
 ## Work on a local copy
 
 1. Use your hosting panel or an SFTP client to download the host's configuration folder. Prefer SFTP to plain FTP, which sends credentials without encryption. Keep a separate untouched backup.
-2. Open a working copy in Claude Code, Codex, Antigravity or a ChatGPT workspace with file access. Limit access to the files you intend to edit.
+2. Open the working copy in a tool with local file access, such as Antigravity, Claude Code, Codex, GitHub Copilot or Mistral Vibe. Give it access only to the files you intend to edit.
 3. Ask for a change in one named file and a diff. Check every changed line, especially removed entries, placeholders and indentation.
 4. Confirm nobody edited the server copy meanwhile. Upload only the reviewed files, [reload and test](configure.md). Restore the backup if needed.
 

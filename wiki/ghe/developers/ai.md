@@ -4,13 +4,14 @@
 
 Open your plugin project in your coding assistant. Add a local copy of the server files relevant to the task, such as a menu layout and its message catalog. Remove credentials and player data first. The assistant can then compare your shipped defaults with the keys and placeholders your server actually uses.
 
-Choose a task you repeat, such as adding a configurable menu button. The skill you create will teach the assistant how your project handles that task. Start a chat in the project, then follow the instructions for your assistant before pasting the prompt below.
+Choose a task you repeat, such as adding a configurable menu button. The skill you create will teach the assistant how your project handles that task. Start a chat in the project. The table shows how to save a skill in a few common tools. If you use another assistant, follow its instructions for project skills and use the same prompt below.
 
 | Assistant | How to start |
 | --- | --- |
 | [Codex](https://learn.chatgpt.com/docs/build-skills) | Tag **Skill Creator** with `$skill-creator`, then paste the prompt. Ask it to save the skill in the repository. |
 | [Claude Code](https://code.claude.com/docs/en/skills) | Paste the prompt and ask Claude to create a project skill in `.claude/skills/<name>/SKILL.md`. |
 | [Antigravity](https://antigravity.google/docs/skills/) | Paste the prompt and ask the agent to create a workspace skill in `.agents/skills/<name>/SKILL.md`. |
+| [GitHub Copilot](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) | Paste the prompt and ask Copilot to save the repository skill in `.github/skills/<name>/SKILL.md`. |
 
 {% prompt description="Create a skill for adding configurable menu buttons" icon="rectangle-terminal" defaultExpanded="full" %}
 

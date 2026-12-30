@@ -2,6 +2,8 @@
 
 Ghe is a library for Paper plugins. It helps plugins load YAML, translate messages, build menus, collect player input and talk to a proxy. The plugin you use in game is the **host**. It decides which features and settings are available.
 
+The name *ghe* comes from the Vietnamese word for a boat commonly seen on the rivers of the Mekong Delta. For a close English approximation, say **“geh”** in one level syllable, like *get* without the final *t*.
+
 ## For server owners
 
 Start with your plugin's installation instructions. If it's already running, go straight to its settings.
