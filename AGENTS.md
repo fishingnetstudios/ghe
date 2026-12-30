@@ -1,5 +1,7 @@
 # Ghe coding skills
 
+For writing, updating or reviewing the GitBook wiki under `wiki/`, use [$ghe-wiki](.agents/skills/ghe-wiki/SKILL.md). Read that file directly if the skill is missing from the session catalog.
+
 Read the relevant sections of [DESIGN.md](DESIGN.md) and inspect the nearest implementation, callers and tests. Treat the design as a proposal. Follow established Java conventions and the repository's package structure, naming, formatting, nullability and test patterns. Keep changes in the feature that owns the behavior. Treat local paths below as relative to the Ghe repository root.
 
 ## Preserve the embedding contract
