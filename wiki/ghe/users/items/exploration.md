@@ -102,7 +102,7 @@ meta:
       spawn-count: 2
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/spawner-config/) · [Entity types](https://jd.papermc.io/paper/1.21.4/org/bukkit/entity/EntityType.html)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/spawner-config/) · [Entity explorer](https://gofedako.com/mc/catalog/#k=entity)
 
 ## Block properties
 
@@ -117,7 +117,7 @@ meta:
       waterlogged: 'false'
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/block-data-config/)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/block-data-config/) · [Block explorer](https://gofedako.com/mc/catalog/#k=block)
 
 ## Adventure mode
 
@@ -132,6 +132,6 @@ meta:
     - blocks: [minecraft:dirt]
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/block-predicate-config/)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/block-predicate-config/) · [Block explorer](https://gofedako.com/mc/catalog/#k=block)
 
 [All item recipes](../items.md) · [Troubleshoot an edit](../troubleshooting.md)

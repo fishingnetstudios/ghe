@@ -30,7 +30,7 @@ meta:
         amplifier: 1
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/potion-effect-config/) · [Effects](https://jd.papermc.io/paper/1.21.4/org/bukkit/potion/PotionEffectType.html)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/potion-effect-config/) · [Effect explorer](https://gofedako.com/mc/catalog/#k=effect)
 
 ## Suspicious stew
 
@@ -45,7 +45,7 @@ meta:
         duration: 80
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/stew-effect-config/) · [Effects](https://jd.papermc.io/paper/1.21.4/org/bukkit/potion/PotionEffectType.html)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/stew-effect-config/) · [Effect explorer](https://gofedako.com/mc/catalog/#k=effect)
 
 ## Ominous bottle
 
@@ -122,6 +122,6 @@ meta:
       glowing: true
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/spawn-egg-config/) · [Entity types](https://jd.papermc.io/paper/1.21.4/org/bukkit/entity/EntityType.html)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/spawn-egg-config/) · [Entity explorer](https://gofedako.com/mc/catalog/#k=entity)
 
 [All item recipes](../items.md) · [Troubleshoot an edit](../troubleshooting.md)

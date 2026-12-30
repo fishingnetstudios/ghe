@@ -10,7 +10,11 @@ Start with your plugin's installation instructions. If it's already running, go 
 - [Edit a plugin's configuration](users/configure.md) or [get help from AI](users/ai.md)
 - [Choose an item recipe](users/items.md) or [troubleshoot an edit](users/troubleshooting.md)
 
-[Paper documentation](https://docs.papermc.io/paper/) · [Minecraft Sound Explorer](https://misode.github.io/sounds/)
+### Useful links
+
+- [Block explorer](https://gofedako.com/mc/catalog/#k=block) · [Item explorer](https://gofedako.com/mc/catalog/#k=item) · [Entity explorer](https://gofedako.com/mc/catalog/#k=entity)
+- [Effect explorer](https://gofedako.com/mc/catalog/#k=effect) · [Particle explorer](https://gofedako.com/mc/catalog/#k=particle) · [Sound explorer](https://gofedako.com/mc/catalog/#k=sound)
+- [Paper documentation](https://docs.papermc.io/paper/)
 
 ## For plugin developers
 

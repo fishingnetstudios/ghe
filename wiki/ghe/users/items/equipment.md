@@ -109,7 +109,7 @@ meta:
         speed: 4
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/tool-rule-config/)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/tool-rule-config/) · [Block explorer](https://gofedako.com/mc/catalog/#k=block)
 
 ## Equipment slot
 
@@ -124,7 +124,7 @@ meta:
     equip-sound: minecraft:item.armor.equip_iron
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/item-meta-config/#equippable) · [Sound Explorer](https://misode.github.io/sounds/)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/item-meta-config/#equippable) · [Sound explorer](https://gofedako.com/mc/catalog/#k=sound)
 
 ## Attribute modifiers
 

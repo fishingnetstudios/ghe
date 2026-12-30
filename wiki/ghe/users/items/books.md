@@ -94,6 +94,6 @@ meta:
     note-block-sound: minecraft:entity.fox.ambient
 ```
 
-[Field reference](https://fishingnetstudios.github.io/ghe/schemas/player-profile-config/) · [Sound Explorer](https://misode.github.io/sounds/)
+[Field reference](https://fishingnetstudios.github.io/ghe/schemas/player-profile-config/) · [Sound explorer](https://gofedako.com/mc/catalog/#k=sound)
 
 [All item recipes](../items.md) · [Troubleshoot an edit](../troubleshooting.md)

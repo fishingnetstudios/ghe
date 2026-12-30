@@ -30,7 +30,9 @@ The remaining examples start at `material`. Indent the entire block under your i
 
 ## Look up a value
 
-[Materials](https://jd.papermc.io/paper/1.21.4/org/bukkit/Material.html) · [Enchantments](https://jd.papermc.io/paper/1.21.4/org/bukkit/enchantments/Enchantment.html) · [Item flags](https://jd.papermc.io/paper/1.21.4/org/bukkit/inventory/ItemFlag.html) · [Sound Explorer](https://misode.github.io/sounds/)
+[Block explorer](https://gofedako.com/mc/catalog/#k=block) · [Item explorer](https://gofedako.com/mc/catalog/#k=item) · [Entity explorer](https://gofedako.com/mc/catalog/#k=entity) · [Effect explorer](https://gofedako.com/mc/catalog/#k=effect) · [Particle explorer](https://gofedako.com/mc/catalog/#k=particle) · [Sound explorer](https://gofedako.com/mc/catalog/#k=sound)
+
+[Enchantments](https://jd.papermc.io/paper/1.21.4/org/bukkit/enchantments/Enchantment.html) · [Item flags](https://jd.papermc.io/paper/1.21.4/org/bukkit/inventory/ItemFlag.html)
 
 - Use lowercase IDs such as `minecraft:diamond_pickaxe` for materials and `minecraft:efficiency` for enchantments. Paper's lists use Java names. Check the registry ID for your server version.
 - For named choices such as dye colors or item flags, use values like `blue` or `hide_attributes` without a namespace.

@@ -12,6 +12,8 @@ For a setting that accepts MiniMessage, `'<gold>Home</gold>'` displays Home in g
 
 For translated messages, edit the file for the player's language. A more specific translation can take precedence over the default.
 
-## Choose a sound
+## Choose a sound or particle
 
-Preview sounds in [Sound Explorer](https://misode.github.io/sounds/). Match your Minecraft version and copy the sound ID. If the setting expects a namespaced key, use a value like `minecraft:entity.enderman.teleport`. Keep the existing volume, pitch and surrounding keys. Reload and trigger the action that plays the sound.
+Find a sound in [Sound explorer](https://gofedako.com/mc/catalog/#k=sound). Check that your Minecraft version supports the sound ID. If the setting expects a namespaced key, use a value like `minecraft:entity.enderman.teleport`. Keep the existing volume, pitch and surrounding keys. Reload and trigger the action that plays the sound.
+
+For a particle setting, look up the ID in the [Particle explorer](https://gofedako.com/mc/catalog/#k=particle). Check the plugin’s guide for any extra values the particle needs.
