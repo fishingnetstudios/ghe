@@ -76,11 +76,11 @@ command:
     - "<green><reply>Click here</reply> to enter it."
 ```
 
-For Java hosts, move menu imports from `io.github.fishingnetstudios.ghe.menu` to `io.github.fishingnetstudios.ghe.interaction.menu`. Import `Medium` from `interaction` and the prompt types from `interaction.text`. Replace calls to the old `TextPrompt` constructor with [individual prompts and a selector](v0.1/interaction.md#4-choosing-a-medium). The new `TextPrompt` interface describes one medium. `TextPromptConfig.render()` returns a `TextPromptSelector`, so existing `render().bind(...)` chains still work. Only text media are valid in `mediums`.
+Import menu types from `io.github.fishingnetstudios.ghe.interaction.menu`, `Medium` from `io.github.fishingnetstudios.ghe.interaction` and prompt types from `io.github.fishingnetstudios.ghe.interaction.text`. Each `TextPrompt` describes one way to collect text. In Java, [combine prompts in a selector](v0.1/interaction.md#4-choosing-a-medium). With YAML, `TextPromptConfig.render()` creates the `TextPromptSelector` for you. Only text input methods are valid in `mediums`.
 
 Put MiniMessage instructions under the matching method in `sign.messages`, `book.messages`, `chat.messages` and `command.messages`. Only the active method sends its list. Sign messages appear in chat, separate from the editor's `sign.lines`. Use `[]` to suppress instructions for a method.
 
-Older files with only `chat.messages` still share that list across chat, book and command. Adding any of the other three message lists switches to separate instructions. Move command links into `command.messages` when migrating.
+If you configure only `chat.messages`, chat, book and command prompts share that list. Setting any of the other three message lists, even to `[]`, switches to separate instructions. Put clickable command links in `command.messages` so they appear when the player can use them.
 
 In command mode only the words inside `<reply>` suggest the current command if any entry uses the tag. Without it Ghe makes each line clickable, preserving explicit click events. Clicking fills the chat box with the route, a single-use token and any initial text. The player edits the text and presses Enter. Other players and previous openings cannot reuse the token. Java callers can mark a span with `Component.text("Click here").clickEvent(TextPrompt.REPLY)`. The tag has no reply action in sign, ordinary chat or book instructions.
 
@@ -101,7 +101,7 @@ Declare `editable: {place: true, take: true, limit: 1}` for a real foreground ov
 
 Pass true to `Transition.push` to retain deposits or false to return them on suspension. During suspension use `update(address, expected, renamed)` to replace a retained item of the same type and quantity. Closing recovers visible and hidden deposits. Configure `recovery` to claim removed entries or inventory overflow. Return true only after accepting the whole supplied stack. Unclaimed overflow drops at the player. Exceptions are logged as uncertain delivery and require host reconciliation.
 
-Assign the same `region` key to its content symbols and set `target` on protected navigation buttons. Register that key with `builder.region`. Repeated slots determine page capacity. `Region.eager(true, provider)` uses stable keys and supports `edit` and `filter`. False selects absolute positions. `Region.lazy(true, 200, provider)` accepts a page future and times out after 200 ticks. Return detached data and defer item creation to the entry renderer. For permanent lazy removal, pass a saved region address to `removeEntry`, or pass the region ID and an integer position or exact string key. Migrate positional string arguments to integers. See [logical addresses and recovery order](v0.1/interaction.md#86-logical-slots-and-independent-regions). Page requests freeze their region and animate its controls. A failed request restores the previous page or leaves an initially empty region. Use `refresh` to retry.
+Assign the same `region` key to its content symbols and set `target` on protected navigation buttons. Register that key with `builder.region`. Repeated slots determine page capacity. `Region.eager(true, provider)` uses stable keys and supports `edit` and `filter`. False selects absolute positions. `Region.lazy(true, 200, provider)` accepts a page future and times out after 200 ticks. Return detached data and defer item creation to the entry renderer. For permanent lazy removal, pass a saved region address to `removeEntry`, or pass the region ID and an integer position or exact string key. See [logical addresses and recovery order](v0.1/interaction.md#86-logical-slots-and-independent-regions). Page requests freeze their region and animate its controls. A failed request restores the previous page or leaves an initially empty region. Use `refresh` to retry.
 
 ## Set up the build
 
@@ -426,7 +426,7 @@ Open `/warps` to search destinations. Select a warp to preview its sound and opt
 2. Choose a material or place an item in the hopper slot and click Use item. Shift-click works too. Ghe returns the deposit when you leave. The copy is for display only.
 3. Combine a sound category with search. Right-click a sound or particle to preview it privately. Left-click selects it. Skip uses defaults from `settings.yml`.
 4. Review the draft. It starts at your location when creation began. Set destination here captures a fresh position. Confirm Save and wait for success. Warp Details checks `warps.edit` and `warps.delete` independently.
-5. Use `/warps reload` with `warps.reload`. A failed reload keeps the active snapshot. Success closes existing sessions. Old pet configuration is ignored.
+5. Use `/warps reload` with `warps.reload`. A failed reload keeps the active snapshot. Success closes existing sessions.
 
 ### Save and restore
 

@@ -33,11 +33,3 @@ Put cleanup in `Session.close()` so it still runs when a result never reaches th
 Hosts using the same **standalone** Ghe plugin share a player reservation. If another host already owns it, your root request receives `STACK_OCCUPIED`. Calling `end(player)` in your plugin cannot release another host's reservation. Let the player finish before retrying.
 
 Hosts with **independently embedded** copies can both start interactions. An unrelated inventory opening can end the existing stack. Opening another placed sign during a text prompt can do the same. Closing another plugin's screen does not restore the old flow. Paper cannot report every screen replacement, so give prompts a timeout and a way to start over.
-
-## Upgrade an existing interaction
-
-- **Prompt instructions.** Older YAML with only `chat.messages` shares that list across chat, book and command. Adding `sign.messages`, `book.messages` or `command.messages` switches to separate lists, even for `[]`. Move clickable links to `command.messages` and test each method. Set `chat.ordinary: true` only for ordinary chat capture.
-- **Java types.** Menu types moved from `io.github.fishingnetstudios.ghe.menu` to `io.github.fishingnetstudios.ghe.interaction.menu`. Import `Medium` from `interaction` and prompt definitions from `interaction.text`. Construct a `TextPromptSelector` from individual prompts. Existing `render().bind(...)` chains still work.
-- **Region addresses.** Replace two-string addresses with [fixed, positional or keyed records](regions.md). Pass an integer to remove a position. A string such as `"12"` now identifies an exact key.
-
-After upgrading, open a child, cancel it and check that the parent returns to the same page. Then test a failed reload and a successful one. Only the successful replacement should retire the old sessions.

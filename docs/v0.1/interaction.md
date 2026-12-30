@@ -229,7 +229,7 @@ Each service processes up to **32 lifecycle operations per player per tick**. A 
 
 The [Warps selector](../../examples/warps/src/main/java/example/warps/interaction/prompt/InputSelector.java) binds each medium separately for naming, searching and entering cooldowns. See [the prompt configuration](../../examples/warps/src/main/resources/menus/warps.yml).
 
-Give each input method its own list of MiniMessage instructions under `sign.messages`, `book.messages`, `chat.messages` or `command.messages`. The selected method sends its instructions in chat. `sign.lines` controls the sign itself. See the [migration guidance](../usage.md#open-a-menu-or-a-nested-prompt) for older shared instructions.
+Give each input method its own list of MiniMessage instructions under `sign.messages`, `book.messages`, `chat.messages` or `command.messages`. The selected method sends its instructions in chat. `sign.lines` controls the sign itself. If you configure only `chat.messages`, chat, book and command prompts share that list. Setting any of the other three message lists, even to `[]`, gives each method its own instructions.
 
 Here `naming` is a validated `TextPromptConfig`. Binding creates a reusable flow. The route `/warps reply` handles [command replies](#7-chat-and-command-replies). The host can start `names` as a root or push it as a child. In both cases the input string supplies the initial text.
 
@@ -484,7 +484,7 @@ Closing a menu, suspending it without retention and removing several missing ent
 
 A physical slot is the numbered position the viewer clicked. A logical address identifies the contents behind it. Use `click.slot()` for layout-specific behavior and `click.address()` for item operations that must survive page changes.
 
-`MenuSession.Address` is a sealed interface with three records. Replace the old two-string constructor with the record that describes the slot.
+Choose the `MenuSession.Address` record that describes how the slot is identified. A fixed slot belongs to the layout. A region entry can follow its position or keep its identity as it moves.
 
 | Address | Identity |
 | --- | --- |
@@ -546,7 +546,7 @@ session.removeEntry("pets:list", "12");   // Exact key
 session.removeEntry(savedAddress);        // A region address saved from an earlier click
 ```
 
-Migrate positional calls from decimal strings to integers. A fixed address, unknown region, mismatched identity, eager region or inactive session fails before the page or pending request changes. Use `edit` for eager regions.
+Pass an integer such as `12` for an absolute position. A string such as `"12"` identifies an exact key. If the address is fixed, the region is unknown or eager, the address kind does not match the region, or the session is inactive, Ghe rejects the removal before changing the page or its pending request. Use `edit` to change an eager region.
 
 While loading, the previous page stays visible. Ghe freezes that region's content and controls, including editable slots. Its navigation buttons cycle through colored glass together. Other regions stay usable. Customize the animation in Java with `Region.loadingItem(frame -> ...)`.
 

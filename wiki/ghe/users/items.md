@@ -34,9 +34,12 @@ The recipes below start at `material` so you can use them under whatever key you
 
 [Enchantments](https://jd.papermc.io/paper/1.21.4/org/bukkit/enchantments/Enchantment.html) · [Item flags](https://jd.papermc.io/paper/1.21.4/org/bukkit/inventory/ItemFlag.html)
 
-- Use lowercase IDs such as `minecraft:diamond_pickaxe` for materials and `minecraft:efficiency` for enchantments. Paper's lists use Java names. Check the registry ID for your server version.
-- For named choices such as dye colors or item flags, use values like `blue` or `hide_attributes` without a namespace.
-- These examples use kebab-case. If your plugin uses Java names, write `leatherArmor` instead of `leather-armor`. Keep IDs and user-defined keys unchanged.
+Use the format shown in the recipe and check that the value exists in your Minecraft version.
+
+- **Namespaced keys** are lowercase IDs such as `minecraft:diamond_pickaxe` and `minecraft:efficiency`. The part before the colon identifies the source. For built-in Minecraft content, use `minecraft:`.
+- **Hex colors** use `#` followed by six hexadecimal digits. Each pair controls red, green or blue, in that order. Write brown as `'#804020'` with quotes so YAML keeps the `#` as part of the color.
+- **Dye colors and item flags** use plain names such as `blue` and `hide_attributes`, without the `minecraft:` prefix.
+- **Block tags** identify groups of blocks. In a `tag` field, write `minecraft:logs` without a leading `#`.
 
 ## Stack size and shimmer
 

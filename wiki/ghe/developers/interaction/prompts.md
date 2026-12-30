@@ -56,4 +56,6 @@ If you omit the settings, Ghe uses `[command]`, allows 64 UTF-16 code units and 
 
 A blank answer cancels the step. A nonblank answer that exceeds the limit interrupts it with `INPUT_TOO_LONG`. If the player runs out of time, the caller receives `TIMEOUT`.
 
-Each method sends its own MiniMessage `messages` list in chat. Use `[]` for silence. Sign lines and the book title appear in the editor or on the item. When upgrading an older configuration, [check how shared instructions are interpreted](compatibility.md).
+The selected method sends its MiniMessage instructions in chat. Use `sign.lines` for text on the sign itself and `book.title` for the name of the temporary book.
+
+If you set only `chat.messages`, chat, book and command prompts share those instructions. As soon as you set `sign.messages`, `book.messages` or `command.messages`, each method uses its own list or its default instructions. An empty list (`[]`) also switches to separate lists and silences that method.
