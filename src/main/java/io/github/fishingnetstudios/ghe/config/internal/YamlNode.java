@@ -21,6 +21,10 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.Mark;
 import org.yaml.snakeyaml.error.MarkedYAMLException;
 import org.yaml.snakeyaml.error.YAMLException;
+import org.yaml.snakeyaml.nodes.MappingNode;
+import org.yaml.snakeyaml.nodes.NodeTuple;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.Tag;
 
 @ApiStatus.Internal
 public record YamlNode(Path file, String path, Object value) {
@@ -29,7 +33,7 @@ public record YamlNode(Path file, String path, Object value) {
     options.setAllowDuplicateKeys(false);
     // Paper supplies SnakeYAML. A safe constructor keeps Bukkit object tags out of the schema.
     try (Reader reader = Files.newBufferedReader(file)) {
-      Object data = new Yaml(new SafeConstructor(options)).load(reader);
+      Object data = new Yaml(new SettingsConstructor(options)).load(reader);
       YamlNode root = new YamlNode(file, "", null);
       if (data == null) {
         return root.with(Map.of());
@@ -57,6 +61,36 @@ public record YamlNode(Path file, String path, Object value) {
     } catch (IOException failure) {
       throw new ConfigException(
           "ghe.config.read", Map.of(), file, "", "could not read YAML.", failure);
+    }
+  }
+
+  // YAML 1.1 treats yes and no as booleans. Preserve these setting names before checking
+  // duplicates, without changing the value of a scalar reused through a YAML alias.
+  private static final class SettingsConstructor extends SafeConstructor {
+    SettingsConstructor(LoaderOptions options) {
+      super(options);
+    }
+
+    @Override
+    protected void flattenMapping(MappingNode node) {
+      List<NodeTuple> entries = node.getValue();
+      for (int i = 0; i < entries.size(); i++) {
+        NodeTuple entry = entries.get(i);
+        if (entry.getKeyNode() instanceof ScalarNode key
+            && key.isPlain()
+            && Tag.BOOL.equals(key.getTag())
+            && (key.getValue().equals("yes") || key.getValue().equals("no"))) {
+          ScalarNode name =
+              new ScalarNode(
+                  Tag.STR,
+                  key.getValue(),
+                  key.getStartMark(),
+                  key.getEndMark(),
+                  key.getScalarStyle());
+          entries.set(i, new NodeTuple(name, entry.getValueNode()));
+        }
+      }
+      super.flattenMapping(node);
     }
   }
 

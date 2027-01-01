@@ -2,11 +2,16 @@ package io.github.fishingnetstudios.ghe.interaction;
 
 import static com.google.common.base.Preconditions.*;
 
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogSession;
+import io.github.fishingnetstudios.ghe.interaction.dialog.Dialogs;
+import io.github.fishingnetstudios.ghe.interaction.dialog.internal.DialogBackend;
+import io.github.fishingnetstudios.ghe.interaction.dialog.internal.DialogLoader;
 import io.github.fishingnetstudios.ghe.interaction.internal.SharedViewers;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
 import io.github.fishingnetstudios.ghe.interaction.text.BookPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.ChatPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.CommandPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.DialogPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.SignPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
@@ -20,6 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import org.bukkit.block.Sign;
 import org.bukkit.block.sign.Side;
@@ -53,6 +59,13 @@ import org.jetbrains.annotations.Nullable;
 public final class InteractionService implements AutoCloseable, Listener {
   final Plugin plugin;
   final PromptSupport prompts;
+  private final Dialogs dialogs;
+
+  /** Host-owned dialog operations. @since 0.1.1 */
+  public Dialogs dialogs() {
+    return dialogs;
+  }
+
   int nextPosition;
   private static final int OPERATIONS_PER_TICK = 32;
   private final Map<UUID, PlayerQueue> queues = new HashMap<>();
@@ -77,6 +90,10 @@ public final class InteractionService implements AutoCloseable, Listener {
    * @since 0.1.0
    */
   public InteractionService(Plugin plugin, int maxStackSize) {
+    this(plugin, maxStackSize, () -> DialogLoader.load(plugin.getServer().getMinecraftVersion()));
+  }
+
+  InteractionService(Plugin plugin, int maxStackSize, Supplier<DialogBackend> backend) {
     this.plugin = checkNotNull(plugin, "plugin");
     checkArgument(maxStackSize > 0, "Expected positive maxStackSize, got %s", maxStackSize);
     this.maxStackSize = maxStackSize;
@@ -85,7 +102,21 @@ public final class InteractionService implements AutoCloseable, Listener {
         "Start on the enabled host's main thread");
     try {
       prompts = new PromptSupport(this);
-      plugin.getServer().getPluginManager().registerEvents(this, plugin);
+      dialogs =
+          new Dialogs(
+              this,
+              plugin,
+              () -> !closed && !resetting,
+              player ->
+                  queues.containsKey(player.getUniqueId())
+                      || SharedViewers.occupied(player.getUniqueId()),
+              backend);
+      try {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+      } catch (RuntimeException | Error failure) {
+        dialogs.unregister();
+        throw failure;
+      }
     } catch (RuntimeException | Error failure) {
       HandlerList.unregisterAll(this);
       throw failure;
@@ -182,16 +213,20 @@ public final class InteractionService implements AutoCloseable, Listener {
 
   private void activate(PlayerQueue queue, Session<?> session) {
     try {
-      if (session instanceof TextPromptSession) queue.views.close();
+      boolean dialog = session instanceof DialogSession<?>;
+      if (session instanceof TextPromptSession || dialog) queue.views.close();
       if (queue.ending) return;
       session.activate();
       // A synchronous routing step can submit the next menu immediately. A waiting
       // non-menu session must never strand a suspended inventory on screen.
-      if (!(session instanceof MenuSession<?>) && session.state != Session.State.PENDING) {
+      if (!dialog
+          && !(session instanceof MenuSession<?>)
+          && session.state != Session.State.PENDING) {
         queue.views.close();
       }
     } catch (RuntimeException failure) {
-      plugin.getLogger().log(Level.WARNING, "Failed to open interaction", failure);
+      if (!queue.ending)
+        plugin.getLogger().log(Level.WARNING, "Failed to open interaction", failure);
       if (session.active()) session.submit(Transition.interrupt(InterruptionReason.OPEN_FAILED));
       else if (!queue.ending) queue.end();
     }
@@ -211,7 +246,8 @@ public final class InteractionService implements AutoCloseable, Listener {
     if (!queue.ending) queue.end();
   }
 
-  void guard(Session<?> session, Runnable action) {
+  @org.jetbrains.annotations.ApiStatus.Internal
+  public void guard(Session<?> session, Runnable action) {
     guard(session, action, false);
   }
 
@@ -224,7 +260,7 @@ public final class InteractionService implements AutoCloseable, Listener {
           try {
             action.run();
           } catch (RuntimeException failure) {
-            failed(queue, failure);
+            if (!queue.ending) failed(queue, failure);
           }
         });
   }
@@ -343,13 +379,26 @@ public final class InteractionService implements AutoCloseable, Listener {
     }
   }
 
+  /** End stacks depending on a failed Dialog implementation. @since 0.1.1 */
+  @org.jetbrains.annotations.ApiStatus.Internal
+  public void endDialogStacks() {
+    for (PlayerQueue queue : List.copyOf(queues.values())) {
+      if (!queue.ending && queue.stack.stream().anyMatch(DialogSession.class::isInstance))
+        queue.end();
+    }
+  }
+
   @Override
   public void close() {
     checkState(plugin.getServer().isPrimaryThread(), "Close on main thread");
     if (closed) return;
     closed = true;
-    invalidate();
-    HandlerList.unregisterAll(this);
+    try {
+      invalidate();
+    } finally {
+      dialogs.unregister();
+      HandlerList.unregisterAll(this);
+    }
   }
 
   @EventHandler
@@ -380,6 +429,9 @@ public final class InteractionService implements AutoCloseable, Listener {
     int capacity = route == null ? 0 : CommandPromptSession.capacity(route);
     for (TextPrompt prompt : selector.prompts()) {
       switch (prompt) {
+        case DialogPrompt dialog -> {
+          if (dialogs.supported()) return dialog.bind(dialogs);
+        }
         case SignPrompt sign -> {
           if (prompts.signs != null || placedSign != null) {
             return (player, input) -> new SignPromptSession(sign, input, placedSign);
@@ -517,6 +569,7 @@ public final class InteractionService implements AutoCloseable, Listener {
       PlayerQueue queue = queues.get(player.getUniqueId());
       if (queue.player != player || queue.views.expects(event.getView())) return;
       if (current instanceof TextPromptSession
+          || current instanceof DialogSession<?>
           || current instanceof MenuSession<?>
           || queue.views.hasView()) {
         end(player);

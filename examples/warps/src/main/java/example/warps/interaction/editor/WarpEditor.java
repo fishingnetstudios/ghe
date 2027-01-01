@@ -13,6 +13,9 @@ import io.github.fishingnetstudios.ghe.interaction.Flow;
 import io.github.fishingnetstudios.ghe.interaction.InvocationResult;
 import io.github.fishingnetstudios.ghe.interaction.Session;
 import io.github.fishingnetstudios.ghe.interaction.Transition;
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogDefinition;
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogForm;
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogInput;
 import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
@@ -133,57 +136,123 @@ public final class WarpEditor implements Flow<String, Change> {
           });
     }
 
+    private record Details(String name, int seconds) {}
+
+    Transition<Change> details() {
+      DialogDefinition screen =
+          DialogDefinition.builder(
+                  DialogDefinition.Type.MULTI_ACTION, Component.text(text("editor")))
+              .input(
+                  new DialogInput.Text(
+                      "name", Component.text(text("name")), 200, true, draft.name, 32, null))
+              .input(
+                  new DialogInput.Text(
+                      "seconds",
+                      Component.text(text("cooldown")),
+                      200,
+                      true,
+                      draft.fields.getOrDefault("cooldown-seconds", 10).toString(),
+                      10,
+                      null))
+              .button(DialogDefinition.Button.submit(Component.text(text("confirm")), "apply"))
+              .exit(DialogDefinition.Button.cancel(Component.text(text("back"))))
+              .build();
+      DialogForm<Details> form =
+          inputs
+              .dialogs()
+              .bind(screen)
+              .onSubmit((reply, decision) -> {
+                String name = reply.text("name");
+                if (!Change.valid(name)
+                    || !name.equals(draft.original) && host.snapshot().warps().containsKey(name)) {
+                  decision.retry(Component.text(text("invalid-name")));
+                  return;
+                }
+                try {
+                  int seconds = Integer.parseInt(reply.text("seconds").strip());
+                  if (seconds >= 0) {
+                    decision.submit(Transition.complete(new Details(name, seconds)));
+                    return;
+                  }
+                } catch (NumberFormatException invalid) {
+                  /* retry with both fields preserved */
+                }
+                decision.retry(Component.text(text("retry")));
+              });
+      Flow<String, Details> flow = (viewer, initial) -> form.session();
+      return Transition.push(
+          flow,
+          draft.name,
+          true,
+          result -> {
+            if (result instanceof InvocationResult.Success<Details>(Details values)) {
+              draft.name = values.name();
+              draft.fields.put("cooldown-seconds", values.seconds());
+              return Transition.replace(review());
+            }
+            return Transition.resume();
+          });
+    }
+
     Session<Change> review() {
-      return Menu.<Change>builder(
-              Component.text(text("editor") + " · " + draft.name),
-              ".N.I.S.P.",
-              "..D...T..",
-              "..X...Y..")
-          .button('N', item(Material.NAME_TAG, text("name"), draft.name), "warps:name")
-          .button(
-              'I', item(Material.matchMaterial(draft.icon), text("icon"), draft.icon), "warps:icon")
-          .button(
-              'S',
-              item(
-                  Material.NOTE_BLOCK,
-                  text("sound"),
-                  String.valueOf(((Map<?, ?>) draft.fields.get("arrival")).get("sound"))),
-              "warps:sound")
-          .button(
-              'P',
-              item(
-                  Material.BLAZE_POWDER,
-                  text("particle"),
-                  draft.fields.getOrDefault("particle", "—").toString()),
-              "warps:particle")
-          .button('D', item(Material.COMPASS, text("here"), draft.destination()), "warps:here")
-          .button(
-              'T',
-              item(
-                  Material.CLOCK,
-                  text("cooldown"),
-                  draft.fields.getOrDefault("cooldown-seconds", 10) + "s"),
-              "warps:cooldown")
-          .button('X', item(Material.RED_DYE, text("discard")), "warps:discard")
-          .button('Y', item(Material.LIME_DYE, text("save")), "warps:save")
-          .action("warps:name", c -> go(name(false)))
-          .action("warps:icon", c -> go(pick(Kind.ICON, false)))
-          .action("warps:sound", c -> go(pick(Kind.SOUND, false)))
-          .action("warps:particle", c -> go(pick(Kind.PARTICLE, false)))
-          .action(
-              "warps:here",
-              c -> {
-                draft.here(player);
-                c.session()
-                    .background(
-                        c.address(), item(Material.COMPASS, text("here"), draft.destination()));
-                return Menu.Decision.stay();
-              })
-          .action("warps:cooldown", c -> go(cooldown()))
-          .action("warps:discard", c -> go(finish(false)))
-          .action("warps:save", c -> go(finish(true)))
-          .build()
-          .session();
+      Menu.Builder<Change> menu =
+          Menu.<Change>builder(
+                  Component.text(text("editor") + " · " + draft.name),
+                  ".N.I.S.P.",
+                  inputs.hasDialog() ? "..D.F.T.." : "..D...T..",
+                  "..X...Y..")
+              .button('N', item(Material.NAME_TAG, text("name"), draft.name), "warps:name")
+              .button(
+                  'I',
+                  item(Material.matchMaterial(draft.icon), text("icon"), draft.icon),
+                  "warps:icon")
+              .button(
+                  'S',
+                  item(
+                      Material.NOTE_BLOCK,
+                      text("sound"),
+                      String.valueOf(((Map<?, ?>) draft.fields.get("arrival")).get("sound"))),
+                  "warps:sound")
+              .button(
+                  'P',
+                  item(
+                      Material.BLAZE_POWDER,
+                      text("particle"),
+                      draft.fields.getOrDefault("particle", "—").toString()),
+                  "warps:particle")
+              .button('D', item(Material.COMPASS, text("here"), draft.destination()), "warps:here")
+              .button(
+                  'T',
+                  item(
+                      Material.CLOCK,
+                      text("cooldown"),
+                      draft.fields.getOrDefault("cooldown-seconds", 10) + "s"),
+                  "warps:cooldown")
+              .button('X', item(Material.RED_DYE, text("discard")), "warps:discard")
+              .button('Y', item(Material.LIME_DYE, text("save")), "warps:save")
+              .action("warps:name", c -> go(name(false)))
+              .action("warps:icon", c -> go(pick(Kind.ICON, false)))
+              .action("warps:sound", c -> go(pick(Kind.SOUND, false)))
+              .action("warps:particle", c -> go(pick(Kind.PARTICLE, false)))
+              .action(
+                  "warps:here",
+                  c -> {
+                    draft.here(player);
+                    c.session()
+                        .background(
+                            c.address(), item(Material.COMPASS, text("here"), draft.destination()));
+                    return Menu.Decision.stay();
+                  })
+              .action("warps:cooldown", c -> go(cooldown()))
+              .action("warps:discard", c -> go(finish(false)))
+              .action("warps:save", c -> go(finish(true)));
+      if (inputs.hasDialog())
+        menu.button(
+                'F',
+                item(Material.WRITABLE_BOOK, text("dialog"), text("name"), text("cooldown")),
+                "warps:form")
+            .action("warps:form", click -> go(details()));
+      return menu.build().session();
     }
   }
 }

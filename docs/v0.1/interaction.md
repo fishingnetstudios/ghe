@@ -238,7 +238,7 @@ TextPromptSelector prompts = naming.render();
 Flow<String, String> names = prompts.bind(interactions, "/warps reply");
 ```
 
-The `interaction.text` package contains the shared `TextPrompt` interface and four reusable definitions. Each definition reports one `interaction.Medium` through `medium()`. A selector keeps those definitions in preference order. Java hosts can build the same flow without YAML.
+The `interaction.text` package contains the shared `TextPrompt` interface and five reusable definitions. Each definition reports one `interaction.Medium` through `medium()`. A selector keeps those definitions in preference order. Java hosts can build the same flow without YAML.
 
 ```java
 SignPrompt sign = new SignPrompt(List.of(Component.empty(), Component.text("^ Name")), 0, 32, 200);
@@ -259,7 +259,120 @@ max-length: 32
 timeout-ticks: 1200
 ```
 
-For text prompts, the default list is `[command]`, the default maximum is 64 UTF-16 code units and the default timeout is 1,200 ticks. Both numeric settings must be positive. Blank submissions cancel. Overlong nonblank submissions interrupt. Validate the returned text against the host's own rules and recheck permissions before acting. Warps accepts a single name of at most 32 units and rejects control characters.
+For text prompts, the default list is `[command]` and the default maximum is 64 UTF-16 code units. The general timeout defaults to 1,200 ticks for command, chat, sign and book. Both numeric settings must be positive. Dialogs have a separate optional timeout. Blank submissions cancel. Overlong nonblank submissions interrupt. Validate the returned text against the host's own rules and recheck permissions before acting. Warps accepts a single name of at most 32 units and rejects control characters.
+
+### 4.1 Dialogs
+
+Ghe includes the Paper implementation in both its library and standalone plugin. The core checks the Minecraft version when the interaction service starts. On versions below 1.21.7 it skips the implementation. On supported versions it loads the adapter once per service. If the adapter fails to load or link, Ghe logs the cause and disables Dialog for that service. Other media remain available. A reload keeps the same service and listener.
+
+For a single value use `mediums: [dialog, sign, command]`. The nested `dialog` settings accept `title`, `label`, `submit` and `cancel`. Dialogs ignore the general text timeout. Omit `dialog.timeout-ticks` to let the player take as long as needed. Set a positive tick count to limit each opening.
+
+For multiple values, load `config.model.dialog.DialogConfig`. Register the layout, body, input and action shapes on each host factory before loading dialogs or generating ConfigDoc.
+
+```java
+ConfigFactory factory = GheAdapters.register(new ConfigFactory.Builder())
+    .useNamingPolicy(NamingPolicy.KEBAB_CASE)
+    .build();
+GheAdapters.registerShapes(factory);
+ConfigLoader loader = new ConfigLoader(factory);
+```
+
+Each input requires `type`, `key` and `label`. The type selects the remaining settings. For example, `max-length` belongs to `text` and causes a loading error on a `boolean` input. The example uses kebab-case.
+
+```yaml
+type: multi_action
+title: Edit warp
+inputs:
+  - type: text
+    key: name
+    label: Name
+    max-length: 32
+  - type: boolean
+    key: listed
+    label: List publicly
+    initial: false
+actions:
+  - label: Save
+    action: {type: submit, id: save}
+exit-action:
+  label: Cancel
+  action: {type: cancel}
+```
+
+Render templates with host placeholders and bind on the server thread before publishing the snapshot. On Paper 1.21.4 choose a host-defined alternative when `dialogs.supported()` is false. Binding a required unsupported form fails. A failed send never triggers a second attempt through another medium.
+
+```java
+record Settings(String name, boolean listed) {}
+
+Dialogs dialogs = interactions.dialogs();
+DialogDefinition screen = config.render();
+DialogForm<Settings> edit = dialogs.bind(screen).onSubmit((reply, decision) -> {
+    String name = reply.text("name").strip();
+    if (name.isEmpty()) {
+        decision.retry(Component.text("Enter a warp name"));
+        return;
+    }
+    decision.submit(Transition.complete(new Settings(name, reply.bool("listed"))));
+});
+Session<Settings> step = edit.session(Map.of("name", "spawn"));
+```
+
+Java callers can build the same screen with `DialogDefinition.builder`. A binding provides fresh sessions. Pass the session to the existing root or child flow. A menu yields its inventory before the dialog opens. A managed submit returns `DialogResponse` with the action ID and immutable values. Read them with `text`, `bool`, `option` or `number`. Use `map` for a total conversion or `onSubmit` for a decision. Resolve once before returning, or call `decision.await(stage, continuation)` with detached work. Recheck live permissions on the owner. Retry preserves submitted fields and adds feedback. The old opening's buttons become invalid. Malformed replies interrupt the interaction.
+
+| Layout | Controls and Escape behavior |
+| --- | --- |
+| `notice` | One optional `button`. Use a managed action to observe acknowledgment. |
+| `confirmation` | Required `yes` and `no` buttons. Escape invokes `no` when enabled. |
+| `multi_action` | One or more buttons in `actions`. Set `columns` for the grid and `exit-action` to handle Escape. |
+| `dialog_list` | Supply registry keys in `dialogs` or one `tag`. Navigation belongs to the client. An optional exit can cancel. |
+| `server_links` | Uses the server's links. An optional exit can cancel. |
+
+For a Boolean answer with distinct cancellation use `dialogs.confirmation(title, yes, no, cancel)`. This uses a multi-action layout. Set `can-close-with-escape` to false to disable the normal Escape path. A screen can carry an external title, plain messages, items with descriptions, multiline text, toggles, single options and numeric ranges. Use `after-action` to select `close`, `none` (requires `pause: false`) or `wait_for_response`.
+
+The layout controls which properties the loader accepts. Only `dialog_list` and `server_links` support `button-width` for generated buttons. Other buttons declare their own `width`. A `plain_message` body has `contents` and an optional `width`. An item preview has its own dimensions and an optional nested description.
+
+```yaml
+type: confirmation
+title: Buy compass
+body:
+  - type: item
+    item: {material: minecraft:compass}
+    width: 32
+    height: 32
+    description:
+      contents: Travel to your destination
+      width: 200
+yes:
+  label: Buy
+  action: {type: submit, id: buy}
+no:
+  label: Back
+  action: {type: cancel}
+```
+
+Each button accepts a label, optional tooltip, width and optional action. Use the fields for the selected action only.
+
+| Action type | Settings |
+| --- | --- |
+| `submit` | Nonblank `id` returned with the managed response |
+| `cancel` | No other fields |
+| `open_url` | `url` |
+| `run_command`, `suggest_command` | `command` |
+| `copy_to_clipboard` | `value` |
+| `change_page` | Positive integer `page` |
+| `show_dialog` | Registered `dialog` key |
+| `command_template` | `template` with input references such as `$(name)` |
+| `custom` | Namespaced `id` and optional SNBT compound string `additions` |
+
+Managed submit and cancel buttons may coexist with native actions. Java also accepts Paper actions through `DialogDefinition.Native`. A managed binding needs at least one managed button or a timeout. Use `builder.timeout(ticks)` or top-level `timeout-ticks` to set one. A native action, an empty button or a screen replacement may still leave Ghe waiting, even if another button could complete the form. Arrange cleanup for those paths. The waiting screen's Back button sends no cancellation.
+
+Use `dialogs.canShow()` before display-only integration. With no active interaction, `dialogs.show(player, paperDialog)` displays an existing Paper dialog unchanged. A definition containing only native actions works here too. For host-routed answers, use `dialogs.hosted(reply -> buildDialog(reply))` as a session. Create callbacks for each opening, pass the actual responder to `reply.complete(player, value)` or `reply.cancel(player)` on the owner and release host registrations with `reply.onClose(cleanup)`. The host controls Paper callback expiry and any pre-join display.
+
+Ending a session removes its routes. It never clears another screen automatically. Only call `dialogs.dismiss(player)` deliberately. This best-effort operation can affect another plugin's screen, cannot clear the waiting screen and does not end the session. A false return indicates that clearing was unavailable. A successful send has no client acknowledgment.
+
+Paper 26.3 build 277 exposes Adventure close. Paper 1.21.7 build 32 uses the isolated clear packet fallback. Compare `CraftPlayer.closeDialog` (26.3 lines 2332–2334) with `DialogCommand.clearDialog` (1.21.7 lines 62–64). In both vanilla client trees, see `DialogScreen.onClose` and `runAction` (148–188), `ConfirmationDialog.onCancel` (25–26) and `ButtonListDialog.onCancel` (16–17). These observations apply to the inspected versions.
+
+The Paper API snapshot `1.21.8-R0.1-20250906.215025-55` selects Adventure 4.24.0, which already declares `Audience.closeDialog()`. Adventure 4.23.0 on the inspected 1.21.7 server only declares show. Ghe checks the runtime method because the bundled Adventure version can change between Paper builds.
 
 ## 5. Sign editor
 
@@ -567,6 +680,7 @@ Ghe uses the events and identifiers available for each medium. A session at the 
 | Inventory menu | Ghe matches the inventory view to the owning service and menu session. A player closing an active menu cancels that step. | A different inventory opening over the menu forces the stack to end. |
 | Sign editor | Ghe checks the active prompt, sign position and side. Opening a different placed sign during an active text prompt ends the stack. | Closing the editor can submit text, even when the player presses Escape. |
 | Book editor | Ghe checks the tagged book on edit and verifies the held item again before accepting the answer. | Leaving without submitting can keep the prompt active until timeout. |
+| Dialog | Ghe checks the responding player and opening-specific action key. | Native navigation and silent replacement can leave a session active until the host ends it or an optional timeout expires. |
 | Command reply | Ghe matches the player and single-use token to the active prompt. | Other plugins or the server may log the command. |
 | Ordinary chat | Ghe cancels the first eligible asynchronous chat event and rechecks the session when handling the reply. | Another plugin may broadcast the message. A message sent after the prompt expires can reach public chat. |
 

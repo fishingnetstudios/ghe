@@ -2,6 +2,12 @@ package io.github.fishingnetstudios.ghe.interaction;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogDefinition;
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogForm;
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogInput;
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogResponse;
+import io.github.fishingnetstudios.ghe.interaction.dialog.Dialogs;
+import io.github.fishingnetstudios.ghe.interaction.dialog.internal.DialogBackend;
 import io.github.fishingnetstudios.ghe.interaction.internal.SharedViewers;
 import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
@@ -22,12 +28,15 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import net.kyori.adventure.chat.SignedMessage;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Server;
 import org.bukkit.damage.DamageSource;
@@ -118,6 +127,11 @@ class InteractionServiceTest {
             PluginManager.class,
             (method, args) -> {
               if (method.equals("registerEvents")) registrations++;
+              if (method.equals("registerEvent") && args[0] == Click.class) {
+                if (rejectDialogListener) throw new IllegalStateException("listener rejected");
+                dialogEvents = (org.bukkit.plugin.EventExecutor) args[3];
+                dialogRegistrations++;
+              }
               return null;
             });
     Server server =
@@ -125,6 +139,7 @@ class InteractionServiceTest {
             Server.class,
             (method, args) ->
                 switch (method) {
+                  case "getMinecraftVersion" -> "1.21.4";
                   case "isPrimaryThread" -> true;
                   case "getCurrentTick" -> tick;
                   case "getPluginManager" -> manager;
@@ -154,6 +169,263 @@ class InteractionServiceTest {
               case "getLogger" -> Logger.getAnonymousLogger();
               default -> null;
             });
+  }
+
+  private org.bukkit.plugin.EventExecutor dialogEvents;
+  private boolean rejectDialogListener;
+  private boolean failDialogSend;
+  private int dialogSends;
+  private int dialogRegistrations;
+  private Key submitKey;
+  private Key cancelKey;
+  private final List<Map<String, Object>> drafts = new ArrayList<>();
+  private final List<Component> feedback = new ArrayList<>();
+
+  private static class Click extends org.bukkit.event.Event {
+    final Key id;
+    final Player player;
+    final Map<String, Object> values;
+
+    Click(Key id, Player player, Map<String, Object> values) {
+      this.id = id;
+      this.player = player;
+      this.values = values;
+    }
+
+    @Override
+    public org.bukkit.event.HandlerList getHandlers() {
+      throw new UnsupportedOperationException();
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private DialogBackend backend() {
+    return proxy(
+        DialogBackend.class,
+        (method, args) ->
+            switch (method) {
+              case "managed" -> true;
+              case "event" -> Click.class;
+              case "key" -> ((Click) args[0]).id;
+              case "player" -> ((Click) args[0]).player;
+              case "view" -> ((Click) args[0]).values;
+              case "values" -> args[0];
+              case "render" -> {
+                Function<DialogDefinition.Action, Key> route =
+                    (Function<DialogDefinition.Action, Key>) args[3];
+                DialogDefinition screen = (DialogDefinition) args[0];
+                for (DialogDefinition.Button button : screen.actions()) {
+                  if (button.action() instanceof DialogDefinition.Submit submit) {
+                    submitKey = route.apply(submit);
+                  }
+                }
+                if (screen.exitAction() != null
+                    && screen.exitAction().action() instanceof DialogDefinition.Cancel cancel) {
+                  cancelKey = route.apply(cancel);
+                }
+                drafts.add((Map<String, Object>) args[1]);
+                feedback.add((Component) args[2]);
+                yield args[0];
+              }
+              case "validate" -> null;
+              case "show" -> {
+                dialogSends++;
+                if (failDialogSend) throw new NoSuchMethodError("showDialog");
+                assertNull(top, "Must close suspended view before showing");
+                yield null;
+              }
+              default -> throw new AssertionError("Unexpected dialog operation " + method);
+            });
+  }
+
+  private DialogDefinition form() {
+    return DialogDefinition.builder(DialogDefinition.Type.MULTI_ACTION, Component.text("Name"))
+        .input(new DialogInput.Text("name", Component.text("Name"), 200, true, "", 32, null))
+        .button(DialogDefinition.Button.submit(Component.text("Save"), "save"))
+        .exit(DialogDefinition.Button.cancel(Component.text("Cancel")))
+        .build();
+  }
+
+  @Test
+  void managedDialogsNeedACompletionPath() {
+    try (InteractionService service = new InteractionService(plugin(), 16, this::backend)) {
+      DialogDefinition.Builder notice =
+          DialogDefinition.builder(DialogDefinition.Type.NOTICE, Component.text("Info"));
+      assertThrows(IllegalArgumentException.class, () -> service.dialogs().bind(notice.build()));
+      assertThrows(IllegalArgumentException.class, () -> service.dialogs().show(viewer(), form()));
+      assertEquals(0, dialogSends);
+      service.dialogs().show(viewer(), notice.build());
+      assertEquals(1, dialogSends);
+      service.dialogs().bind(notice.timeout(40).build());
+      service
+          .dialogs()
+          .bind(
+              DialogDefinition.builder(DialogDefinition.Type.SERVER_LINKS, Component.text("Links"))
+                  .exit(DialogDefinition.Button.cancel(Component.text("Back")))
+                  .build());
+    }
+  }
+
+  @Test
+  void failedDialogInitializationLeavesOtherInteractionsAvailable() {
+    try (InteractionService service =
+        new InteractionService(
+            plugin(),
+            16,
+            () -> {
+              throw new NoClassDefFoundError("missing dialog");
+            })) {
+      assertFalse(service.dialogs().canShow());
+      assertThrows(IllegalArgumentException.class, () -> service.dialogs().bind(form()));
+      assertEquals(1, registrations);
+    }
+    rejectDialogListener = true;
+    try (InteractionService service = new InteractionService(plugin(), 16, this::backend)) {
+      assertFalse(service.dialogs().supported());
+      assertEquals(2, registrations);
+      service.invalidate();
+      assertFalse(service.dialogs().canShow());
+    }
+  }
+
+  @Test
+  void brokenSendDisablesOnlyDialogAndNeverRetries() {
+    try (InteractionService service = new InteractionService(plugin(), 16, this::backend)) {
+      DialogForm<DialogResponse> bound = service.dialogs().bind(form());
+      Player unrelated = viewer();
+      Flow<String, String> idle = (player, input) -> Session.of(step -> {});
+      service.open(unrelated, idle, "", ignored -> fail());
+      Player first = viewer();
+      service.open(first, (Player player, String input) -> bound.session(), "", ignored -> fail());
+      assertNotNull(service.current(first));
+      failDialogSend = true;
+      Player second = viewer();
+      assertThrows(IllegalStateException.class, () -> service.dialogs().show(second, new Object()));
+      assertFalse(service.dialogs().canShow());
+      assertNull(service.current(first));
+      assertNotNull(service.current(unrelated));
+      assertEquals(2, dialogSends);
+      assertThrows(
+          IllegalArgumentException.class, () -> service.dialogs().show(second, new Object()));
+      assertEquals(2, dialogSends);
+    }
+  }
+
+  @Test
+  void dialogRetryRotatesRoutesAndReturnsToMenu() throws Exception {
+    try (InteractionService service = new InteractionService(plugin(), 16, this::backend)) {
+      events = service;
+      Player player = menuViewer();
+      MenuSession<String> parent = screen();
+      List<InvocationResult<String>> results = new ArrayList<>();
+      DialogForm<String> form =
+          service
+              .dialogs()
+              .bind(form())
+              .onSubmit((reply, decision) -> {
+                if (reply.text("name").equals("taken")) decision.retry(Component.text("Duplicate"));
+                else decision.submit(Transition.complete(reply.text("name")));
+              });
+      service.open(player, (p, input) -> parent, "", result -> fail());
+      Flow<String, String> child = (p, input) -> form.session();
+      parent.submit(
+          Transition.push(
+              child,
+              "",
+              true,
+              result -> {
+                results.add(result);
+                return Transition.resume();
+              }));
+      tasks.remove().run();
+      assertEquals(1, inventoryCloses);
+      assertEquals(1, dialogRegistrations);
+      Key old = submitKey;
+      dialogEvents.execute(service, new Click(old, viewer(), Map.of("name", "wrong")));
+      assertTrue(tasks.isEmpty());
+      tick += 12000;
+      dialogEvents.execute(service, new Click(old, player, Map.of("name", "taken")));
+      dialogEvents.execute(service, new Click(old, player, Map.of("name", "duplicate")));
+      tasks.remove().run();
+      assertEquals(List.of(Map.of(), Map.of("name", "taken")), drafts);
+      assertEquals(Component.text("Duplicate"), feedback.getLast());
+      assertNotEquals(old, submitKey);
+      dialogEvents.execute(service, new Click(old, player, Map.of("name", "stale")));
+      assertTrue(tasks.isEmpty());
+      dialogEvents.execute(service, new Click(submitKey, player, Map.of("name", "new")));
+      tasks.remove().run();
+      assertEquals(List.of(new InvocationResult.Success<>("new")), results);
+      assertTrue(parent.active(2));
+      assertEquals(1, dialogRegistrations);
+    }
+  }
+
+  @Test
+  void dialogCancellationAndMalformedAndLateSubmissions() throws Exception {
+    try (InteractionService service = new InteractionService(plugin(), 16, this::backend)) {
+      Player p = viewer();
+      List<InvocationResult<String>> results = new ArrayList<>();
+      CompletableFuture<String> pending = new CompletableFuture<>();
+      DialogForm<String> form =
+          service
+              .dialogs()
+              .bind(form())
+              .onSubmit((reply, d) ->
+                  d.await(pending, (value, next) -> next.submit(Transition.complete(value))));
+      Flow<String, String> flow = (player, input) -> form.session();
+      service.open(p, flow, "", results::add);
+      dialogEvents.execute(service, new Click(cancelKey, p, Map.of()));
+      tasks.remove().run();
+      service.open(p, flow, "", results::add);
+      dialogEvents.execute(service, new Click(submitKey, p, Map.of("name", false)));
+      tasks.remove().run();
+      service.open(p, flow, "", results::add);
+      dialogEvents.execute(service, new Click(submitKey, p, Map.of("name", "valid")));
+      service.invalidate();
+      pending.complete("late");
+      while (!tasks.isEmpty()) tasks.remove().run();
+      assertEquals(
+          List.of(
+              new InvocationResult.Cancelled<>(),
+              new InvocationResult.Interrupted<>(InterruptionReason.INVALID_DIALOG_RESPONSE)),
+          results);
+      assertNull(service.current(p));
+      assertEquals(0, cancellations);
+    }
+  }
+
+  @Test
+  void importedDialogRejectsWrongPlayerAndStaleCallbacks() {
+    try (InteractionService service = new InteractionService(plugin(), 16, this::backend)) {
+      Player p = viewer();
+      List<InvocationResult<String>> results = new ArrayList<>();
+      List<Dialogs.Reply<String>> replies = new ArrayList<>();
+      List<String> cleanup = new ArrayList<>();
+      Flow<String, String> flow =
+          (player, input) ->
+              service
+                  .dialogs()
+                  .hosted(
+                      reply -> {
+                        replies.add(reply);
+                        reply.onClose(() -> cleanup.add(input));
+                        return new Object();
+                      },
+                      20);
+      service.dialogs().show(p, new Object());
+      service.open(p, flow, "first", results::add);
+      assertThrows(IllegalStateException.class, () -> service.dialogs().show(p, new Object()));
+      service.end(p);
+      service.open(p, flow, "second", results::add);
+      replies.getFirst().complete(p, "old");
+      replies.getLast().complete(viewer(), "foreign");
+      replies.getLast().complete(p, "ok");
+      replies.getLast().cancel(p);
+      tasks.remove().run();
+      assertEquals(List.of(new InvocationResult.Success<>("ok")), results);
+      assertEquals(List.of("first", "second"), cleanup);
+      assertEquals(2, cancellations);
+    }
   }
 
   private Player viewer() {

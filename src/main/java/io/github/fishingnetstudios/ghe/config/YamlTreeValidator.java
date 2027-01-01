@@ -3,11 +3,13 @@ package io.github.fishingnetstudios.ghe.config;
 import io.github.fishingnetstudios.config.ConfigFactory;
 import io.github.fishingnetstudios.config.blueprint.ClassProperty;
 import io.github.fishingnetstudios.config.blueprint.ClassSchema;
+import io.github.fishingnetstudios.config.context.Context;
 import io.github.fishingnetstudios.config.error.ContextException;
 import io.github.fishingnetstudios.config.type.ComplexTypes;
 import io.github.fishingnetstudios.config.type.TypeResolver;
 import io.github.fishingnetstudios.ghe.concurrent.Prepared;
 import io.github.fishingnetstudios.ghe.config.internal.GheModel;
+import io.github.fishingnetstudios.ghe.config.internal.GheShape;
 import io.github.fishingnetstudios.ghe.config.internal.YamlNode;
 import java.lang.reflect.Array;
 import java.lang.reflect.Type;
@@ -55,11 +57,46 @@ final class YamlTreeValidator {
           });
       return;
     }
+    if (GheShape.class.isAssignableFrom(raw)) {
+      Class<?> shape = resolveShape(node, raw);
+      inspectModel(node, shape, shape);
+      return;
+    }
     if (isModel(raw)) {
       inspectModel(node, type, raw);
       return;
     }
     inspectScalar(node, type, raw);
+  }
+
+  // Ask the factory's registry before inspecting the subtype's required and unknown fields.
+  private Class<?> resolveShape(YamlNode node, Class<?> raw) {
+    ClassProperty discriminator = factory.getSchema(raw).effectiveDiscriminators().getFirst();
+    Class<?> base = discriminator.field().getDeclaringClass();
+    YamlNode supplied = ValidationContext.supplied(node, discriminator);
+    if (supplied == null) {
+      throw node.child(discriminator.name()).expected("a required type", null);
+    }
+    if (!(supplied.value() instanceof String name)) {
+      throw supplied.expected("a type name", null);
+    }
+    Context context = factory.getContextProvider().provideDenormalizationContext(factory);
+    Class<?> shape;
+    try {
+      Object probe = factory.getInstanceFactory().newInstance(context, base);
+      discriminator.field().set(probe, GheShape.token(name));
+      shape = factory.getShapeRegistry().solve(context, probe);
+    } catch (ReflectiveOperationException | RuntimeException failure) {
+      throw supplied.expected("a resolvable " + base.getSimpleName() + " type", failure);
+    }
+    if (shape == null || !raw.isAssignableFrom(shape)) {
+      throw supplied.expected(
+          "a registered "
+              + raw.getSimpleName()
+              + " type (check the name and GheAdapters.registerShapes)",
+          null);
+    }
+    return shape;
   }
 
   private void inspectModel(YamlNode node, Type type, Class<?> raw) {
@@ -210,6 +247,9 @@ final class YamlTreeValidator {
     ValidationContext context = new ValidationContext(factory, node, schema, candidate);
     if (value instanceof GheModel ghe) {
       ghe.validate(context);
+    }
+    if (value instanceof GheShape && type.getSuperclass() != Object.class) {
+      validateRegistered(type.getSuperclass(), value, context);
     }
     validateRegistered(type, value, context);
   }

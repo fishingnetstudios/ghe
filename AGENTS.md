@@ -9,6 +9,7 @@ Read the relevant sections of [DESIGN.md](DESIGN.md) and inspect the nearest imp
 - Target Java 21 without preview features and modern Paper plugins starting at 1.21.4. Prefer Paper and Adventure APIs, including component-based text, over legacy Spigot methods. Verify availability at the minimum version.
 - Use the Gradle Wrapper and Kotlin DSL. Publish the ordinary Java component through `java-library` and `maven-publish`. Declare Config and JetBrains Annotations as `api` so Maven and Gradle hosts can select a compatible Config version and shade their resolved dependencies. Keep Paper API `compileOnly` and server-provided Adventure and Guava outside the bundle.
 - Apply Shadow and `xyz.jpenilla.run-paper` to the independent Warps host. Launch its shaded JAR with separate server directories and Java launchers for each runtime. Keep Ghe on the public Paper API.
+- The sole NMS exception is explicit `Dialogs.dismiss` on a dialog-capable server without Adventure `Audience.closeDialog()`. Isolate the clear packet in `interaction.dialog.internal.Dismissal`. Never clear automatically or retry a failed send.
 - The host owns the descriptor, bootstrapper, plugin instance and lifecycle. Use only bootstrap-safe APIs during bootstrap. Add explicit registration only for features that own resources. Keep configuration, translations and templates usable without a Ghe entry point, global registry or listener.
 - Build the 0.1 foundation first with scaffolding, configuration, i18n and lifecycle hooks. Menu implementation is temporarily deferred for separate design within 0.1. One menu service per host registers listeners once across menus and reloads. Close only owned resources and tolerate repeated close and partial startup.
 - Use Config's existing schemas, adapters and validation. Keep persisted identifiers independent of relocated packages. Validate an entire reload before publishing it and retain the last valid snapshot on failure.
@@ -25,7 +26,7 @@ Keep one Paper API version per compilation classpath. Pin the newer reference bu
 
 ### Hybrid compatibility strategy
 
-Keep Ghe in one Gradle library module compiled against Paper 1.21.4. The Warps example builds independently. Keep newer APIs on the inspection and test classpaths. Revisit separately compiled adapters only if a future integration requires substantial typed access.
+Compile core against Paper 1.21.4. The internal `:dialog-paper` module compiles against Paper 1.21.7 and core class files, with Java 21 bytecode. Bundle its output in the ordinary library and standalone plugin JARs. Keep newer Paper types inside the adapter. Load it only after checking the Minecraft version, relative to the relocated backend package. Warps still builds independently.
 
 - Prefer direct calls to public APIs shared across the supported range. Check for later removals and signature changes as well as additions. Use [the API diff](docs/paperapi-changelog.md) and [release notes](docs/paper-changelog.md) to find boundaries, then verify exact declarations.
 - For an optional newer feature, isolate the capability check and implementation in the owning feature's internal package. Keep newer types out of public signatures, shared class hierarchies, static initialization and eagerly loaded listeners. A version branch alone cannot protect every class-loading path.

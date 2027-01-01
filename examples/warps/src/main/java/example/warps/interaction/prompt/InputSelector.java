@@ -10,11 +10,13 @@ import io.github.fishingnetstudios.ghe.interaction.InvocationResult;
 import io.github.fishingnetstudios.ghe.interaction.Medium;
 import io.github.fishingnetstudios.ghe.interaction.Session;
 import io.github.fishingnetstudios.ghe.interaction.Transition;
+import io.github.fishingnetstudios.ghe.interaction.dialog.Dialogs;
 import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
 import io.github.fishingnetstudios.ghe.interaction.menu.Metadata;
+import io.github.fishingnetstudios.ghe.interaction.text.DialogPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,15 +26,34 @@ import org.bukkit.entity.Player;
 
 public final class InputSelector implements Flow<String, String> {
   private final Snapshot config;
-  private final Map<Medium, Flow<String, String>> flows = new EnumMap<>(Medium.class);
+  private final Dialogs dialogs;
+  private final Map<Medium, Flow<String, String>> flows = new LinkedHashMap<>();
 
   public InputSelector(Snapshot config, InteractionService service) {
     this.config = config;
+    dialogs = service.dialogs();
     List<TextPrompt> prompts = config.screens().input().render().prompts();
     checkArgument(
-        prompts.size() == 4 && prompts.stream().map(TextPrompt::medium).distinct().count() == 4,
-        "Expected sign, book, chat (ordinary) and command in menus/warps.yml");
+        prompts.stream().map(TextPrompt::medium).distinct().count() == prompts.size(),
+        "Expected unique input choices in menus/warps.yml");
     for (TextPrompt prompt : prompts) {
+      if (prompt instanceof DialogPrompt dialog) {
+        if (dialogs.supported()) {
+          flows.put(
+              Medium.DIALOG,
+              (player, initial) ->
+                  new DialogPrompt(
+                          Component.text(config.label(player, "dialog")),
+                          dialog.label(),
+                          Component.text(config.label(player, "confirm")),
+                          Component.text(config.label(player, "back")),
+                          dialog.maxLength(),
+                          dialog.timeoutTicks())
+                      .bind(dialogs)
+                      .start(player, initial));
+        }
+        continue;
+      }
       try {
         flows.put(
             prompt.medium(), new TextPromptSelector(List.of(prompt)).bind(service, "/warps reply"));
@@ -40,16 +61,43 @@ public final class InputSelector implements Flow<String, String> {
         if (prompt.medium() != Medium.SIGN) throw unsupported;
       }
     }
+    checkArgument(!flows.isEmpty(), "No supported input choices in menus/warps.yml");
+  }
+
+  private static char symbol(Medium medium) {
+    return medium == Medium.COMMAND ? 'R' : medium.name().charAt(0);
+  }
+
+  public boolean hasDialog() {
+    return flows.containsKey(Medium.DIALOG);
+  }
+
+  public Dialogs dialogs() {
+    return dialogs;
   }
 
   @Override
   public Session<String> start(Player player, String initial) {
+    StringBuilder row = new StringBuilder(".........");
+    int slot = 5 - flows.size();
+    for (Medium medium : flows.keySet()) {
+      row.setCharAt(slot, symbol(medium));
+      slot += 2;
+    }
     Menu.Builder<String> menu =
-        Menu.builder(Component.text(config.label(player, "input")), ".S.B.C.R.", "....X....");
-    add(menu, player, initial, Medium.SIGN, 'S', Material.OAK_SIGN);
-    add(menu, player, initial, Medium.BOOK, 'B', Material.WRITABLE_BOOK);
-    add(menu, player, initial, Medium.CHAT, 'C', Material.PAPER);
-    add(menu, player, initial, Medium.COMMAND, 'R', Material.COMMAND_BLOCK);
+        Menu.builder(Component.text(config.label(player, "input")), row.toString(), "....X....");
+    for (Medium medium : flows.keySet()) {
+      Material material =
+          switch (medium) {
+            case DIALOG -> Material.PAPER;
+            case SIGN -> Material.OAK_SIGN;
+            case BOOK -> Material.WRITABLE_BOOK;
+            case CHAT -> Material.FEATHER;
+            case COMMAND -> Material.COMMAND_BLOCK;
+            case MENU -> throw new IllegalStateException("Menu is not a text prompt");
+          };
+      add(menu, player, initial, medium, symbol(medium), material);
+    }
     return menu.button('X', item(Material.ARROW, config.label(player, "back")), "ghe:close")
         .build()
         .session();

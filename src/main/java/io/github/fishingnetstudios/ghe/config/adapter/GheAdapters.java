@@ -4,12 +4,18 @@ import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
 
 import io.github.fishingnetstudios.config.ConfigFactory;
+import io.github.fishingnetstudios.config.ShapeRegistry;
 import io.github.fishingnetstudios.config.adapter.TypeAdapter;
 import io.github.fishingnetstudios.config.context.Context;
 import io.github.fishingnetstudios.config.error.InvalidValueException;
 import io.github.fishingnetstudios.ghe.config.internal.ItemCapabilities;
 import io.github.fishingnetstudios.ghe.config.internal.ItemComponentAccess;
+import io.github.fishingnetstudios.ghe.config.model.dialog.DialogConfig;
+import io.github.fishingnetstudios.ghe.config.model.dialog.action.DialogActionConfig;
+import io.github.fishingnetstudios.ghe.config.model.dialog.body.DialogBodyConfig;
+import io.github.fishingnetstudios.ghe.config.model.dialog.input.DialogInputConfig;
 import io.github.fishingnetstudios.ghe.interaction.Medium;
+import io.github.fishingnetstudios.ghe.interaction.dialog.DialogDefinition;
 import io.github.fishingnetstudios.ghe.text.TextTemplate;
 import io.papermc.paper.datapack.DatapackSource;
 import java.lang.invoke.MethodHandles;
@@ -18,6 +24,7 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
@@ -39,10 +46,11 @@ import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.profile.PlayerTextures;
 
 /**
- * Scalar adapters for the Ghe models.
+ * Scalar adapters and dialog shapes for Ghe models.
  * {@snippet :
  * ConfigFactory factory = GheAdapters.register(new ConfigFactory.Builder())
  *     .useNamingPolicy(NamingPolicy.KEBAB_CASE).build();
+ * GheAdapters.registerShapes(factory);
  * }
  *
  * @since 0.1.0
@@ -52,6 +60,27 @@ public final class GheAdapters {
   private static final Pattern COLOR = Pattern.compile("#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})");
 
   private GheAdapters() {}
+
+  /**
+   * Adds the dialog shapes to this factory's registry. Call after building the factory,
+   * before sharing it, loading dialogs or generating ConfigDoc. Registration failures propagate
+   * to the host.
+   *
+   * @since 0.1.1
+   */
+  public static void registerShapes(ConfigFactory factory) {
+    ShapeRegistry shapes = checkNotNull(factory, "factory").getShapeRegistry();
+    for (Class<?> family :
+        List.of(
+            DialogConfig.class,
+            DialogBodyConfig.class,
+            DialogInputConfig.class,
+            DialogActionConfig.class)) {
+      for (Class<?> shape : family.getPermittedSubclasses()) {
+        shapes.register(shape);
+      }
+    }
+  }
 
   /**
    * Registers the adapters on the supplied builder, preserving its naming policy.
@@ -66,6 +95,8 @@ public final class GheAdapters {
     builder.adaptType(Color.class, scalar(GheAdapters::formatColor, GheAdapters::color));
     builder.adaptType(TextTemplate.class, scalar(TextTemplate::source, TextTemplate::new));
     enumType(builder, Medium.class);
+    enumType(builder, DialogDefinition.Type.class);
+    enumType(builder, DialogDefinition.AfterAction.class);
     enumType(builder, Sound.Source.class);
     enumType(builder, FireworkEffect.Type.class);
     enumType(builder, DyeColor.class);

@@ -51,6 +51,29 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// Export only javac output. Depending on the assembled library here would create a cycle.
+configurations.consumable("coreClasses") {
+    outgoing.artifact(tasks.compileJava.flatMap { it.destinationDirectory }) {
+        builtBy(tasks.compileJava)
+    }
+}
+
+fun adapterFiles(name: String) = configurations.create(name) {
+    isCanBeConsumed = false
+    dependencies.add(project.dependencies.project(mapOf("path" to ":dialog-paper", "configuration" to name)))
+}
+val dialogOutput = adapterFiles("dialogOutput")
+val dialogSources = adapterFiles("dialogSources")
+tasks.jar {
+    from(dialogOutput)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+tasks.named<Jar>("sourcesJar") {
+    from(dialogSources)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+tasks.check { dependsOn(":dialog-paper:check") }
+
 // Keep the server entry point and descriptor out of the published Java component.
 val plugin = sourceSets.create("plugin") {
     compileClasspath += sourceSets.main.get().output + configurations.compileClasspath.get()
@@ -63,6 +86,7 @@ tasks.named<ProcessResources>(plugin.processResourcesTaskName) {
 
 val pluginJar = tasks.register<Jar>("pluginJar") {
     archiveClassifier = "plugin"
+    from(dialogOutput) { duplicatesStrategy = DuplicatesStrategy.FAIL }
     from(plugin.output, sourceSets.main.get().output)
     from(configurations.runtimeClasspath.map { files -> files.map { zipTree(it) } }) {
         exclude("META-INF/MANIFEST.MF", "**/module-info.class", "module-info.class")

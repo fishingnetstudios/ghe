@@ -26,6 +26,10 @@ public final class SharedViewers {
     return current == null || current == queue;
   }
 
+  public static boolean occupied(UUID id) {
+    return enabled && viewers.containsKey(id);
+  }
+
   public static void release(UUID id, Object queue) {
     viewers.remove(id, queue);
   }

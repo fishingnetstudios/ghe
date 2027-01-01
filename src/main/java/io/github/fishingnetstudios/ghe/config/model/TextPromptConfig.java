@@ -8,6 +8,7 @@ import io.github.fishingnetstudios.ghe.interaction.Medium;
 import io.github.fishingnetstudios.ghe.interaction.text.BookPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.ChatPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.CommandPrompt;
+import io.github.fishingnetstudios.ghe.interaction.text.DialogPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.SignPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPrompt;
 import io.github.fishingnetstudios.ghe.interaction.text.TextPromptSelector;
@@ -25,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class TextPromptConfig implements GheModel {
   @Optional
-  @Describe({"Ordered sign, book, command or chat choices. Defaults to command."})
+  @Describe({"Ordered dialog, sign, book, command or chat choices. Defaults to command."})
   private List<Medium> mediums = List.of(Medium.COMMAND);
 
   @Optional
@@ -33,7 +34,7 @@ public final class TextPromptConfig implements GheModel {
   private int maxLength = 64;
 
   @Optional
-  @Describe({"Timeout in ticks. Defaults to 1200."})
+  @Describe({"Timeout in ticks for non-dialog prompts. Defaults to 1200."})
   private long timeoutTicks = 1200;
 
   @Optional
@@ -51,6 +52,10 @@ public final class TextPromptConfig implements GheModel {
   @Optional
   @Describe({"Suggested command instructions."})
   private Command command = new Command();
+
+  @Optional
+  @Describe("Dialog labels and independent optional timeout.")
+  private Dialog dialog = new Dialog();
 
   private TextPromptConfig() {}
 
@@ -73,7 +78,7 @@ public final class TextPromptConfig implements GheModel {
           menu,
           "ghe.prompt.medium",
           Map.of("medium", "menu"),
-          "expected sign, command, chat or book.");
+          "expected dialog, sign, command, chat or book.");
     }
   }
 
@@ -115,6 +120,14 @@ public final class TextPromptConfig implements GheModel {
             .map(this::resolveMedium)
             .<TextPrompt>map(medium ->
                 switch (medium) {
+                  case DIALOG ->
+                      new DialogPrompt(
+                          dialog.title.render(tags),
+                          dialog.label.render(tags),
+                          dialog.submit.render(tags),
+                          dialog.cancel.render(tags),
+                          maxLength,
+                          dialog.timeoutTicks == null ? 0 : dialog.timeoutTicks);
                   case SIGN ->
                       new SignPrompt(
                           lines,
@@ -128,6 +141,36 @@ public final class TextPromptConfig implements GheModel {
                   case MENU -> throw new IllegalArgumentException("MENU cannot receive text");
                 })
             .toList());
+  }
+
+  /** Single-field dialog settings. @since 0.1.1 */
+  public static final class Dialog implements GheModel {
+    @Optional
+    @Describe("Dialog heading.")
+    private TextTemplate title = new TextTemplate("Enter text");
+
+    @Optional
+    @Describe("Input label.")
+    private TextTemplate label = new TextTemplate("Text");
+
+    @Optional
+    @Describe("Submit button.")
+    private TextTemplate submit = new TextTemplate("Submit");
+
+    @Optional
+    @Describe("Exit button.")
+    private TextTemplate cancel = new TextTemplate("Cancel");
+
+    @Optional
+    @Describe("Positive ticks per opening. Omit for unlimited time.")
+    private @Nullable Long timeoutTicks;
+
+    @Override
+    public void validate(ValidationContext context) {
+      if (timeoutTicks != null && timeoutTicks < 1)
+        throw context.error(
+            "timeoutTicks", "ghe.dialog.timeout", Map.of(), "expected positive ticks.");
+    }
   }
 
   public static final class Chat {

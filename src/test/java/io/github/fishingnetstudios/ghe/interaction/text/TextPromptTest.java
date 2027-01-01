@@ -117,7 +117,21 @@ class TextPromptTest {
           assertThrows(ConfigException.class, () -> load("mediums: [command, MeNu]", kebab));
       assertTrue(menu.getMessage().contains("mediums[1]"), menu.getMessage());
       ConfigException invalid =
-          assertThrows(ConfigException.class, () -> load("mediums: [book, dialog]", kebab));
+          assertThrows(ConfigException.class, () -> load("mediums: [book, unknown]", kebab));
+      DialogPrompt dialog =
+          assertInstanceOf(
+              DialogPrompt.class, load("mediums: [DiAlOg, book]", kebab).prompts().getFirst());
+      assertEquals(0, dialog.timeoutTicks());
+      String timeout = kebab ? "timeout-ticks" : "timeoutTicks";
+      assertEquals(
+          55,
+          load("mediums: [dialog]\ndialog: {" + timeout + ": 55}", kebab)
+              .prompts()
+              .getFirst()
+              .timeoutTicks());
+      assertThrows(
+          ConfigException.class,
+          () -> load("mediums: [book, dialog]\ndialog: {" + timeout + ": 0}", kebab));
       assertTrue(invalid.getMessage().contains("mediums[1]"), invalid.getMessage());
     }
   }

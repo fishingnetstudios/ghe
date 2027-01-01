@@ -29,5 +29,7 @@ public enum InterruptionReason {
   /** The book editor could not find a free hotbar slot. */
   NO_FREE_HOTBAR_SLOT,
   /** The player no longer held the issued book when the edit was checked. */
-  BOOK_REPLACED
+  BOOK_REPLACED,
+  /** The responding client supplied a malformed form. */
+  INVALID_DIALOG_RESPONSE
 }

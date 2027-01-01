@@ -4,6 +4,19 @@ This guide follows the [current design](design.md). Ghe builds with Gradle Kotli
 
 The **host plugin** is your Paper plugin. It owns `paper-plugin.yml`, the plugin entry point and all gameplay decisions. Choose either a shared installation or an embedded copy per host.
 
+## Compare Minecraft releases
+
+Hosts can use `io.github.fishingnetstudios.ghe.version.MinecraftVersion` without starting a Ghe service.
+
+```java
+MinecraftVersion current = MinecraftVersion.current();
+boolean meetsMinimum = current.isAtLeast(new MinecraftVersion(1, 21, 7));
+```
+
+Call `current()` after Bukkit initializes the server, for example in `onEnable()`. Use `MinecraftVersion.parse("1.21.7")` for a specific release, including in tests without a running server.
+
+Versions compare numerically, so `1.21.10` follows `1.21.7` and `26.3` equals `26.3.0`. Build suffixes and malformed versions throw `IllegalArgumentException`. For Dialog availability, check `interactions.dialogs().supported()` because the adapter must also load successfully.
+
 ## Use standalone Ghe
 
 Install `ghe-<version>-plugin.jar` once in the server's `plugins/` directory. It declares Ghe through `plugin.yml` and supplies Ghe and Config in their original packages. The ordinary Maven library remains available for compilation and embedding.
@@ -88,10 +101,13 @@ Sign input starts at index 0. The last included index defaults to 0 and must be 
 
 | Entry | Behavior |
 | --- | --- |
+| `dialog` | One text field with submit and cancel on Paper 1.21.7+. Omit `dialog.timeout-ticks` for unlimited time. Use `mediums: [dialog, sign, command]` to choose an available alternative at binding. See [multi-field forms](v0.1/interaction.md#41-dialogs). |
 | `sign` | Virtual front-side sign where supported. On 1.21.4 a host can supply a reserved nearby placed sign as the third bind argument. That sign supplies its own lines. Escape and screen replacement can submit changes too. |
 | `command` | Click the suggested command and submit. Commands may be logged. |
 | `chat` | Uses the command route unless `chat.ordinary` is true. Ordinary messages may be broadcast by other plugins or after timeout. Avoid sensitive input. |
 | `book` | Requires a free hotbar slot. Select and open the tagged writable book manually. Editing returns plain pages joined by newlines. |
+
+The existing Ghe dependency includes the Dialog adapter. Relocate the entire Ghe package together. If you use Shadow minimization, exclude Ghe from minimization with `minimize { exclude(dependency("io.github.fishingnetstudios.ghe:ghe:.*")) }`. The loader finds `interaction.dialog.internal.PaperDialogs` by name, so a minimizer can otherwise remove it.
 
 Timeout is an interruption. Paper cannot detect every client screen replacement. Treat all input as untrusted and confirm consequential operations separately. [Menu confirmation example](v0.1/interaction.md#81-yes-or-no-confirmation)
 

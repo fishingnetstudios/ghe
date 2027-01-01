@@ -22,7 +22,9 @@ manager:
     A: {action: 'warps:create', item: {material: 'minecraft:emerald', name: '<green><create>'}}
 
 input:
-  mediums: [sign, book, chat, command]
+  mediums: [dialog, sign, book, chat, command]
+  dialog:
+    label: "✎"
   max-length: 96
   timeout-ticks: 1200
   sign:

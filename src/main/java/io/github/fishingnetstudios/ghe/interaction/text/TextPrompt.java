@@ -8,7 +8,8 @@ import net.kyori.adventure.text.event.ClickEvent;
  * Blank answers cancel. Answers over maxLength UTF-16 units interrupt the flow.
  * @since 0.1.0
  */
-public sealed interface TextPrompt permits SignPrompt, CommandPrompt, ChatPrompt, BookPrompt {
+public sealed interface TextPrompt
+    permits SignPrompt, CommandPrompt, ChatPrompt, BookPrompt, DialogPrompt {
   /** Marks a command suggestion in an instruction component. @since 0.1.0 */
   ClickEvent REPLY = ClickEvent.suggestCommand("/ghe:reply");
 
@@ -18,6 +19,6 @@ public sealed interface TextPrompt permits SignPrompt, CommandPrompt, ChatPrompt
   /** Maximum number of UTF-16 units. @since 0.1.0 */
   int maxLength();
 
-  /** Timeout for each opening, in ticks. @since 0.1.0 */
+  /** Timeout for each opening, in ticks. Dialog prompts return zero when disabled. @since 0.1.0 */
   long timeoutTicks();
 }

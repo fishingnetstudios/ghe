@@ -6,5 +6,6 @@ public enum Medium {
   COMMAND,
   CHAT,
   BOOK,
-  MENU
+  MENU,
+  DIALOG
 }

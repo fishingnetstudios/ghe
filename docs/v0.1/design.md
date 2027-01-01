@@ -90,7 +90,9 @@ Keep text rendering, value conversion and item creation usable independently. Th
 
 ### Hybrid compatibility strategy
 
-Ghe 0.1 uses **one Gradle library module** compiled with Java 21 against Paper 1.21.4. The host shades the same artifact for every supported server. The independently built Warps example exercises that contract. A separately compiled adapter is a future design decision if a large integration needs extensive typed access.
+Ghe publishes one Java 21 library. Core compiles against Paper 1.21.4. The internal `:dialog-paper` project compiles against Paper 1.21.7 and the compiled core classes. The published library and standalone plugin each include its output. The independently built Warps example exercises both deployment modes.
+
+The [Dialog loader](interaction.md#41-dialogs) checks the Minecraft version before resolving the adapter relative to the relocated core package. The adapter calls Paper directly. Only explicit dismissal looks up Adventure close at runtime and can use the isolated clear packet when that method is absent.
 
 | API difference | How Ghe handles it |
 | --- | --- |
@@ -100,7 +102,7 @@ Ghe 0.1 uses **one Gradle library module** compiled with Java 21 against Paper 1
 | Entire class absent from 1.21.4 | Load by binary name with initialization disabled and resolve its required public members as a group. |
 | Identical signature with different behavior | Document the verified boundary and compare numeric Minecraft version components across `1.21.x` and `26.x`, independently of Paper build numbers. |
 
-The owning feature keeps its adapter internal. During service initialization, use `MethodHandles.publicLookup()` to resolve the required members. Cache the complete set of `MethodHandle` instances or an unavailable result for the service lifetime. Reloads and repeated renders reuse this result. Release the cache with the service. Keep optional classes out of eagerly loaded signatures, listeners and static initializers.
+The owning feature keeps its adapter internal. For reflective access, use `MethodHandles.publicLookup()` during service initialization. Cache the complete set of `MethodHandle` instances or an unavailable result for the service lifetime. Reloads and repeated renders reuse this result. Release the cache with the service. Keep optional classes out of eagerly loaded signatures, listeners and static initializers.
 
 An expected missing class or member permits a documented equivalent fallback. If none exists, reject the requested feature before applying changes. Report unexpected access, linkage and invocation failures with the operation and server version. A failed invocation may already have changed state, so never replay it through another path.
 

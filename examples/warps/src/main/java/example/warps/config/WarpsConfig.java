@@ -89,8 +89,19 @@ public final class WarpsConfig {
         Translations.dictionary(folder.resolve("menus/labels.yml"), labelFiles);
     List<Locale> locales = new ArrayList<>(labelFiles.keySet());
     locales.add(Locale.ENGLISH);
+    boolean hasDialog =
+        screens
+            .input()
+            .render()
+            .mediums()
+            .contains(io.github.fishingnetstudios.ghe.interaction.Medium.DIALOG);
     for (Locale locale : locales) {
       Map<String, Object> values = labels.select(locale);
+      if (hasDialog)
+        checkArgument(
+            values.get("dialog") instanceof io.github.fishingnetstudios.ghe.text.TextTemplate,
+            "menus/labels.yml: expected text for dialog (%s)",
+            locale);
       for (String key :
           List.of(
               "title",
