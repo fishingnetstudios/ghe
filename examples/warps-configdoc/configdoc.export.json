@@ -11,7 +11,13 @@
     "method": "createFactory"
   },
   "discovery": {
-    "roots": ["example.warps.config.Settings", "example.warps.config.Messages", "example.warps.config.Defaults", "example.warps.config.Screens"]
+    "roots": [
+      "example.warps.config.Settings",
+      "example.warps.config.Messages",
+      "example.warps.config.Defaults",
+      "example.warps.config.Screens",
+      "io.github.fishingnetstudios.ghe.config.model.dialog.DialogConfig"
+    ]
   },
   "output": { "file": "configdoc.json", "pretty": false }
 }
