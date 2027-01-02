@@ -8,6 +8,7 @@ Ghe targets Paper 1.21.4 and later. The Warps example uses Paper 1.21.4 with Jav
 
 | Feature | What can vary | How to handle it |
 | --- | --- | --- |
+| Dialog | Ghe loads the adapter starting with Paper 1.21.7. Silent screen changes may leave a session waiting. | Check the capability before binding and plan how the [dialog ends](dialogs.md#plan-how-each-screen-ends). |
 | Sign editor | Paper 1.21.4 needs a reserved placed sign. A server with virtual sign support can show a temporary sign instead. | Bind [sign and command alternatives](prompts.md). Check which one opens and whether the initial text comes from the placed sign. |
 | Command length | The vanilla 1.21.4 and 26.3 chat boxes both allow 256 UTF-16 units. Ghe budgets for the entire suggestion. | Check [the route and maximum reply length](replies.md) whenever either changes. |
 | Inventory navigation | Switching directly between menus can keep the pointer in place. Escape closes the screen first, so a resumed menu can recenter the pointer. | Return a transition for **Back**. Avoid closing the inventory manually before navigating. Pointer position is separate from items carried on the cursor. |

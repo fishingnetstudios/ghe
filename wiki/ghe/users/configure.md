@@ -3,7 +3,7 @@
 Open your plugin's folder under `plugins/`. Look up the file and setting in **that plugin's guide**. If you want to change a menu icon, for example, look for an item setting such as `icon` under the button you want to edit.
 
 1. Back up the file, then find the entry you want to change. Look at the spaces before each line. Settings indented beneath a button belong to that button, so moving a line can change which button it affects.
-2. [Ask an assistant for a small edit](ai.md) or [choose an item recipe](items.md). Keep the surrounding key and match the file's spelling, including dashes and capital letters.
+2. [Ask an assistant for a small edit](ai.md) or [choose an item recipe](items.md) or [edit a dialog](dialogs.md). Keep the surrounding key and match the file's spelling, including dashes and capital letters.
 3. Save the file. Use the plugin's documented reload command or restart the server. Reopen the affected screen. If nothing changed, [check the console error](troubleshooting.md).
 
 ## Change text safely

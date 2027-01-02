@@ -30,6 +30,7 @@ For a first plugin, [start a flow](interaction/flows.md) and try the one-questio
 | --- | --- |
 | Pause a menu and act on a child's result | [Combine flows](interaction/navigation.md) |
 | Choose how players enter text | [Choose a text prompt](interaction/prompts.md) |
+| Collect several answers or confirm a choice in a dialog | [Build a dialog](interaction/dialogs.md) |
 | Collect short names or longer descriptions | [Use signs and books](interaction/editors.md) |
 | Suggest a command or capture a chat message | [Handle command and chat replies](interaction/replies.md) |
 | Let staff configure buttons and actions | [Build inventory menus](interaction/menus.md) |

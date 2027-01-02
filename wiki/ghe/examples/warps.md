@@ -36,6 +36,19 @@ A successful reload closes the old menu sessions. If validation fails, the previ
 
 If you also edit `warps.yml` by hand, reload those changes before saving in game. An in-game save rewrites the file and can change its formatting. For a given destination, the last successful save wins. Warps checks `warps.edit` and `warps.delete` separately, so you can let someone update a destination without letting them delete it.
 
+## Try Warp Adventure
+
+Use the [source build](#build-from-source) and the Paper 26.3 test task to try this workflow. Open `/warps` and choose the compass in either the browser or the manager. The compass appears starting with Paper 1.21.7 when Ghe supports managed dialogs. If you're reusing an existing Warps folder, apply the [compass changes to both menu layouts](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/WARP-ADVENTURE.md#enable-the-compass-in-an-existing-installation).
+
+1. Choose **Plan a Trip**, read the notice, and filter by destination name or current world. **Browse** shows matching warps in pages. **Surprise Me** picks one of those same matches. Add another matching warp to try **Reroll**, which picks a different destination.
+2. Check the destination's icon and coordinates. Open **Arrival effects** to choose the sound, particle style and intensity for this trip. **Preview here** plays the effects at your current location, leaves your cooldown unchanged, and reopens the controls with your choices.
+3. Review the **Boarding pass** and confirm to teleport. **Back** returns to your arrival settings. Warps checks the reviewed destination and permission again before using the normal travel and cooldown checks.
+4. Open the compass again and select **Traveler’s Guide**. This opens a native dialog list with Minecraft's Server Links page. Use `/warps` to return from this branch.
+
+The [Warps dialog resources](https://github.com/fishingnetstudios/ghe/tree/main/examples/warps/src/main/resources/dialogs) define the landing screen, notice, filters, effects, boarding pass, and guide. Warps copies their `labels.yml` and localized catalogs under `plugins/Warps/dialogs/`. For example, a Vietnamese client uses `labels-vi.yml` with any `labels-vi-VN.yml` overrides. Shared menu labels still come from `menus/labels.yml`.
+
+[WarpAdventure](https://github.com/fishingnetstudios/ghe/blob/main/examples/warps/src/main/java/example/warps/interaction/dialog/WarpAdventure.java) builds the results and destination preview from existing warps. Follow the [server-owner recipe](../users/dialogs.md) to edit a message or the [developer guide](../developers/interaction/dialogs.md) to build a form in your own plugin.
+
 ## Trace the implementation
 
 | Player action | Host files and code |

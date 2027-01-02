@@ -4,6 +4,7 @@ A pet name might fit on a sign. A biography might need a book. If players should
 
 | Method | What the player does | What to plan for |
 | --- | --- | --- |
+| [Dialog](dialogs.md) | Types in a dialog and submits or cancels | Requires Paper 1.21.7 or later and managed dialog support. |
 | [Sign](editors.md) | Edits up to four lines | Escape can submit text. Virtual signs depend on server support. |
 | [Book](editors.md) | Opens a temporary book and clicks **Done** | The player needs a free hotbar slot. |
 | [Command](replies.md) | Clicks a suggestion, edits it and presses Enter | The command and reply must fit in the chat box. |

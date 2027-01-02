@@ -16,6 +16,7 @@
   * [Potions, food and creatures](users/items/consumables.md)
   * [Maps, containers and blocks](users/items/exploration.md)
   * [Fireworks, horns and discs](users/items/effects.md)
+* [Configure a dialog](users/dialogs.md)
 * [Troubleshoot an edit](users/troubleshooting.md)
 
 ## For developers
@@ -32,6 +33,7 @@
   * [Start a flow](developers/interaction/flows.md)
   * [Combine flows](developers/interaction/navigation.md)
   * [Choose a text prompt](developers/interaction/prompts.md)
+  * [Build a dialog](developers/interaction/dialogs.md)
   * [Use signs and books](developers/interaction/editors.md)
   * [Handle command and chat replies](developers/interaction/replies.md)
   * [Build inventory menus](developers/interaction/menus.md)
