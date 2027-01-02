@@ -4,7 +4,7 @@ Start by deciding what server owners will install. An [embedded or standalone](.
 
 The examples target Java 21 and Paper API `1.21.4-R0.1-SNAPSHOT`. Keep Paper on the compile classpath only. The server already supplies Paper, Adventure and Guava at runtime.
 
-Choose a version available in [Ghe packages](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe). These examples use `0.1.1-SNAPSHOT`. If the server provides Ghe as a standalone plugin, compile against the version installed there.
+Choose a version available in [Ghe packages](https://github.com/orgs/fishingnetstudios/packages?repo_name=ghe). These examples use `0.1.2-SNAPSHOT`. If the server provides Ghe as a standalone plugin, compile against the version installed there.
 
 [Warps](../examples/warps.md) is Ghe's example teleport plugin for developers. Its two builds demonstrate how to package the same host in either mode. Use Ghe as the dependency in your own project.
 
@@ -40,7 +40,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
-    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.1-SNAPSHOT")
+    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.2-SNAPSHOT")
 }
 
 tasks.shadowJar {
@@ -86,7 +86,7 @@ Merge these entries into `pom.xml`. The default compile scope for Ghe is for emb
   <dependency>
     <groupId>io.github.fishingnetstudios.ghe</groupId>
     <artifactId>ghe</artifactId>
-    <version>0.1.1-SNAPSHOT</version>
+    <version>0.1.2-SNAPSHOT</version>
   </dependency>
 </dependencies>
 ```

@@ -29,7 +29,7 @@ Run the Gradle Wrapper from the repository root. On Windows PowerShell, replace 
 ./gradlew -p examples/warps build shadowJar
 ```
 
-The installable plugin is `examples/warps/build/libs/warps-0.1.1-SNAPSHOT-all.jar`. To run just the example tests, use `./gradlew -p examples/warps test`.
+The installable plugin is `examples/warps/build/libs/warps-0.1.2-SNAPSHOT-all.jar`. To run just the example tests, use `./gradlew -p examples/warps test`.
 
 For a quick in-game test, pick one server. Each task builds and loads the shaded Warps JAR automatically.
 
@@ -53,7 +53,7 @@ Both builds read Config from GitHub Packages. Maintainers should grant this repo
 
 ## Publish a release
 
-Push a tag matching `v` followed by the value in [VERSION](VERSION). For example, `v0.1.1-SNAPSHOT` publishes Ghe `0.1.1-SNAPSHOT` to GitHub Packages and attaches `ghe-0.1.1-SNAPSHOT-plugin.jar`, `warps-0.1.1-SNAPSHOT-all.jar` and `warps-0.1.1-SNAPSHOT-standalone.jar` to a GitHub prerelease. Release candidates such as `v0.1.1-rc.1` also create prereleases. Use an unqualified tag such as `v0.1.1` for a stable release.
+Push a tag matching `v` followed by the value in [VERSION](VERSION). For example, `v0.1.2-SNAPSHOT` publishes Ghe `0.1.2-SNAPSHOT` to GitHub Packages and attaches `ghe-0.1.2-SNAPSHOT-plugin.jar`, `warps-0.1.2-SNAPSHOT-all.jar` and `warps-0.1.2-SNAPSHOT-standalone.jar` to a GitHub prerelease. Release candidates such as `v0.1.2-rc.1` also create prereleases. Use an unqualified tag such as `v0.1.2` for a stable release.
 
 CI tests both builds before publishing. If only the release job fails, rerun the failed job to reuse the existing package and plugin build.
 

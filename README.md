@@ -15,7 +15,7 @@ Ghe targets Java 21 and Paper 1.21.4 or later. Before you edit your build, decid
 - **To distribute a single JAR**, follow the Gradle or Maven example below to add Ghe to your project. Then bundle Ghe and its dependencies with [Gradle Shadow](docs/usage.md#gradle-hosts) or [Maven Shade](docs/usage.md#shade-the-host-jar). Paper already provides Adventure and Guava, so leave those libraries and the Paper API out of your JAR.
 - **To share Ghe across plugins**, follow the [standalone setup](docs/usage.md#use-standalone-ghe). Server owners install Ghe alongside your plugin. Compile against that release with Gradle’s `compileOnly` or Maven’s `provided` scope and declare Ghe as a required plugin dependency so Paper loads it first.
 
-Both examples use `0.1.1-SNAPSHOT`. If you choose another version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages/), replace the version in your dependency declaration. To download Ghe, use a GitHub personal access token (classic) with `read:packages` and access to Ghe. Keep the token out of source control.
+Both examples use `0.1.2-SNAPSHOT`. If you choose another version from [GitHub Packages](https://github.com/fishingnetstudios/ghe/packages/), replace the version in your dependency declaration. To download Ghe, use a GitHub personal access token (classic) with `read:packages` and access to Ghe. Keep the token out of source control.
 
 ### Gradle
 
@@ -36,7 +36,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.1-SNAPSHOT")
+    implementation("io.github.fishingnetstudios.ghe:ghe:0.1.2-SNAPSHOT")
 }
 ```
 
@@ -65,7 +65,7 @@ Merge these entries into your plugin's `pom.xml`. Keep the Paper API dependency 
     <dependency>
         <groupId>io.github.fishingnetstudios.ghe</groupId>
         <artifactId>ghe</artifactId>
-        <version>0.1.1-SNAPSHOT</version>
+        <version>0.1.2-SNAPSHOT</version>
     </dependency>
 </dependencies>
 ```
