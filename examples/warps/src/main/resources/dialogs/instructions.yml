@@ -1,0 +1,8 @@
+type: notice
+title: '<gold><plan>'
+pause: false
+can-close-with-escape: false
+timeout-ticks: 1200
+body:
+  - {type: plain_message, contents: '<instructions>', width: 270}
+button: {label: '<green><search>', action: {type: submit, id: next}}

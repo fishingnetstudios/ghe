@@ -6,8 +6,10 @@ import example.warps.command.WarpCommand;
 import example.warps.config.Settings;
 import example.warps.config.Snapshot;
 import example.warps.config.WarpsConfig;
+import example.warps.interaction.Departure;
 import example.warps.interaction.menu.WarpMenus;
 import example.warps.storage.Change;
+import example.warps.warp.Arrival;
 import example.warps.warp.TravelService;
 import io.github.fishingnetstudios.ghe.concurrent.Prepared;
 import io.github.fishingnetstudios.ghe.config.ConfigException;
@@ -15,6 +17,7 @@ import io.github.fishingnetstudios.ghe.config.ConfigLoader;
 import io.github.fishingnetstudios.ghe.i18n.Diagnostics;
 import io.github.fishingnetstudios.ghe.interaction.InteractionService;
 import io.github.fishingnetstudios.ghe.interaction.InvocationResult;
+import io.github.fishingnetstudios.ghe.version.MinecraftVersion;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import io.papermc.paper.threadedregions.scheduler.AsyncScheduler;
 import io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler;
@@ -83,7 +86,7 @@ public final class WarpsPlugin extends JavaPlugin {
       player.sendMessage(Component.text(active.label(player, "missing")));
       return 0;
     }
-    return travel.travel(player, name, warp, active);
+    return travel.travel(player, name, warp, active, Arrival.DEFAULT);
   }
 
   public boolean reply(Player player, String token, String text) {
@@ -99,8 +102,46 @@ public final class WarpsPlugin extends JavaPlugin {
         menus.list(),
         player.getUniqueId(),
         result -> {
-          if (result instanceof InvocationResult.Success<String>(String name) && player.isOnline())
-            travel(player, name);
+          if (!(result instanceof InvocationResult.Success<Departure>(Departure departure))
+              || !player.isOnline()
+              || !accepting) return;
+          switch (departure) {
+            case Departure.Direct(String name) -> travel(player, name);
+            case Departure.Trip trip -> {
+              if (!available(player)) return;
+              if (!trip.current(active)) {
+                player.sendMessage(Component.text(active.label(player, "denied")));
+                return;
+              }
+              travel.travel(
+                  player, trip.name(), active.warps().get(trip.name()), active, trip.arrival());
+            }
+            case Departure.Guide guide -> {
+              // The root callback still holds the viewer queue until it returns.
+              WarpMenus source = menus;
+              boolean scheduled =
+                  player
+                      .getScheduler()
+                      .execute(
+                          this,
+                          () -> {
+                            if (accepting
+                                && menus == source
+                                && player.isOnline()
+                                && available(player)
+                                && interactions.dialogs().supported()) {
+                              try {
+                                interactions.dialogs().show(player, guide.screen());
+                              } catch (IllegalStateException occupied) {
+                                getLogger().log(Level.FINE, "Could not open the guide", occupied);
+                              }
+                            }
+                          },
+                          null,
+                          1);
+              if (!scheduled) getLogger().fine("Viewer retired before the guide could open.");
+            }
+          }
         });
   }
 
@@ -119,8 +160,9 @@ public final class WarpsPlugin extends JavaPlugin {
 
   public void reload() {
     long id = ++request;
+    boolean dialogs = MinecraftVersion.current().isAtLeast(new MinecraftVersion(1, 21, 7));
     enqueue(() ->
-        Prepared.loadAsync(worker, owner, () -> WarpsConfig.prepare(this, loader, folder))
+        Prepared.loadAsync(worker, owner, () -> WarpsConfig.prepare(this, loader, folder, dialogs))
             .handleAsync(
                 (snapshot, error) -> {
                   if (!accepting || request != id) return null;

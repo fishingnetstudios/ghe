@@ -1,21 +1,25 @@
+# Both layouts reserve V for a compass on servers with managed dialogs.
+adventure-region: true
 browser:
   title: "<gold><title>"
-  layout: ["WWWWWWWWW", "WWWWWWWWW", "WWWWWWWWW", "P.S...C.N", "....X...."]
+  layout: ["WWWWWWWWW", "WWWWWWWWW", "WWWWWWWWW", "P.S...C.N", "..V.X...."]
   components:
+    V: {region: 'warps:adventure', action: 'warps:adventure'}
     W: {region: 'warps:list', action: 'warps:details'}
-    P: {action: 'ghe:previous-page', item: {material: 'minecraft:arrow', name: '<previous>'}}
-    N: {action: 'ghe:next-page', item: {material: 'minecraft:arrow', name: '<next>'}}
+    P: {action: 'ghe:previous-page', target: 'warps:list', item: {material: 'minecraft:arrow', name: '<previous>'}}
+    N: {action: 'ghe:next-page', target: 'warps:list', item: {material: 'minecraft:arrow', name: '<next>'}}
     S: {action: 'warps:search', item: {material: 'minecraft:spyglass', name: '<search>'}}
     C: {action: 'warps:clear', item: {material: 'minecraft:milk_bucket', name: '<clear>'}}
     X: {action: 'ghe:close', item: {material: 'minecraft:barrier', name: '<red><close>'}}
 
 manager:
   title: "<gold><title>"
-  layout: ["WWWWWWWWW", "WWWWWWWWW", "WWWWWWWWW", "P.S.A.C.N", "....X...."]
+  layout: ["WWWWWWWWW", "WWWWWWWWW", "WWWWWWWWW", "P.S.A.C.N", "..V.X...."]
   components:
+    V: {region: 'warps:adventure', action: 'warps:adventure'}
     W: {region: 'warps:list', action: 'warps:details'}
-    P: {action: 'ghe:previous-page', item: {material: 'minecraft:arrow', name: '<previous>'}}
-    N: {action: 'ghe:next-page', item: {material: 'minecraft:arrow', name: '<next>'}}
+    P: {action: 'ghe:previous-page', target: 'warps:list', item: {material: 'minecraft:arrow', name: '<previous>'}}
+    N: {action: 'ghe:next-page', target: 'warps:list', item: {material: 'minecraft:arrow', name: '<next>'}}
     S: {action: 'warps:search', item: {material: 'minecraft:spyglass', name: '<search>'}}
     C: {action: 'warps:clear', item: {material: 'minecraft:milk_bucket', name: '<clear>'}}
     X: {action: 'ghe:close', item: {material: 'minecraft:barrier', name: '<red><close>'}}

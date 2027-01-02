@@ -1,0 +1,11 @@
+type: multi_action
+title: '<gold><adventure>'
+pause: false
+timeout-ticks: 1200
+body:
+  - {type: item, item: {material: 'minecraft:compass'}, width: 40, height: 40}
+  - {type: plain_message, contents: '<aqua><welcome>'}
+actions:
+  - {label: '<green><plan>', action: {type: submit, id: plan}}
+  - {label: '<gold><guide>', action: {type: submit, id: guide}}
+exit-action: {label: '<back>', action: {type: cancel}}

@@ -1,0 +1,11 @@
+type: multi_action
+title: '<gold><title>'
+pause: false
+timeout-ticks: 1200
+inputs:
+  - {type: text, key: query, label: '<search>', max-length: 32}
+  - {type: boolean, key: local, label: '<local>'}
+actions:
+  - {label: '<aqua><browse>', action: {type: submit, id: browse}}
+  - {label: '<gold><surprise>', action: {type: submit, id: surprise}}
+exit-action: {label: '<back>', action: {type: submit, id: back}}

@@ -1,0 +1,18 @@
+type: multi_action
+title: '<gold><effects> · <warp>'
+pause: false
+timeout-ticks: 1200
+inputs:
+  - {type: boolean, key: sound, label: '<sound>', initial: true}
+  - type: single_option
+    key: style
+    label: '<particle>'
+    options:
+      - {id: default, display: '<original>', initial: true}
+      - {id: portal, display: '<portal>'}
+      - {id: sparks, display: '<sparks>'}
+  - {type: number_range, key: intensity, label: '<intensity> (%)', start: 0, end: 100, step: 10, initial: 100}
+actions:
+  - {label: '<aqua><test>', action: {type: submit, id: preview}}
+  - {label: '<green><pass>', action: {type: submit, id: review}}
+exit-action: {label: '<back>', action: {type: submit, id: back}}

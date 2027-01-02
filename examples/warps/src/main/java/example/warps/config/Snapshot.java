@@ -11,7 +11,8 @@ public record Snapshot(
     Translations<Messages> messages,
     Translations<Map<String, Object>> labels,
     Defaults defaults,
-    Screens screens) {
+    Screens screens,
+    @org.jetbrains.annotations.Nullable AdventureScreens adventure) {
   public Map<String, Settings.Warp> warps() {
     return data.settings().warps();
   }
@@ -39,6 +40,6 @@ public record Snapshot(
   }
 
   public Snapshot withData(WarpData replacement) {
-    return new Snapshot(replacement, messages, labels, defaults, screens);
+    return new Snapshot(replacement, messages, labels, defaults, screens, adventure);
   }
 }

@@ -31,7 +31,8 @@ public final class TravelService {
     travels.clear();
   }
 
-  public int travel(Player player, String name, Settings.Warp warp, Snapshot snapshot) {
+  public int travel(
+      Player player, String name, Settings.Warp warp, Snapshot snapshot, Arrival arrival) {
     UUID id = player.getUniqueId();
     Messages messages = snapshot.messages(player);
     long now = System.nanoTime();
@@ -81,8 +82,7 @@ public final class TravelService {
                           if (!player.getWorld().equals(destination.getWorld())) return;
                           player.sendMessage(
                               messages.arrived().render(Placeholder.unparsed("warp", name)));
-                          player.playSound(warp.arrival().create());
-                          Effects.show(player, warp.particle());
+                          arrival.play(player, warp);
                         }
                       },
                       () -> travels.remove(id, travel),

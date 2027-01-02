@@ -1,0 +1,14 @@
+type: confirmation
+title: '<gold><pass>'
+pause: false
+timeout-ticks: 1200
+body:
+  - type: item
+    item: {material: 'minecraft:compass'}
+    width: 36
+    height: 36
+    description: {contents: '<gold><warp><newline><gray><location>'}
+  - {type: plain_message, contents: '<cooldown> · <seconds>s'}
+  - {type: plain_message, contents: '<sound> · <selected_sound><newline><particle> · <selected_style> (<percent>%)', width: 280}
+yes: {label: '<green><travel>', action: {type: submit, id: depart}}
+no: {label: '<back>', action: {type: submit, id: back}}

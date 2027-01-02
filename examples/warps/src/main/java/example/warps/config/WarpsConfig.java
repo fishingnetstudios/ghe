@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -69,7 +70,8 @@ public final class WarpsConfig {
             });
   }
 
-  public static Prepared<Snapshot> prepare(JavaPlugin plugin, ConfigLoader loader, Path folder) {
+  public static Prepared<Snapshot> prepare(
+      JavaPlugin plugin, ConfigLoader loader, Path folder, boolean dialogs) {
     for (String path :
         List.of("warps.yml", "settings.yml", "messages.yml", "menus/warps.yml", "menus/labels.yml"))
       ConfigLoader.copyDefault(folder.resolve(path), () -> plugin.getResource(path));
@@ -155,7 +157,11 @@ public final class WarpsConfig {
             key,
             locale);
     }
-    return builder.build(new Snapshot(data, messages, labels, defaults, screens));
+    AdventureScreens adventure =
+        dialogs && screens.adventureRegion()
+            ? AdventureScreens.load(builder, loader, folder, Set.copyOf(locales))
+            : null;
+    return builder.build(new Snapshot(data, messages, labels, defaults, screens, adventure));
   }
 
   static Map<Locale, Path> locales(Path folder, String base) {
@@ -171,8 +177,11 @@ public final class WarpsConfig {
   }
 
   static ConfigFactory createFactory() {
-    return GheAdapters.register(new ConfigFactory.Builder())
-        .useNamingPolicy(NamingPolicy.KEBAB_CASE)
-        .build();
+    ConfigFactory factory =
+        GheAdapters.register(new ConfigFactory.Builder())
+            .useNamingPolicy(NamingPolicy.KEBAB_CASE)
+            .build();
+    GheAdapters.registerShapes(factory);
+    return factory;
   }
 }

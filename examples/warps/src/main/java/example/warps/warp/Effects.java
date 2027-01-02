@@ -25,6 +25,11 @@ public final class Effects {
   }
 
   public static void show(Player player, NamespacedKey key) {
-    if (key != null && simple(key)) player.spawnParticle(particle(key), player.getLocation(), 12);
+    show(player, key, 12);
+  }
+
+  static void show(Player player, NamespacedKey key, int count) {
+    if (count > 0 && key != null && simple(key))
+      player.spawnParticle(particle(key), player.getLocation(), count);
   }
 }

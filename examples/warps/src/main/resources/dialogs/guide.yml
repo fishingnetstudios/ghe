@@ -1,0 +1,12 @@
+type: dialog_list
+title: '<gold><guide>'
+pause: false
+columns: 1
+body:
+  - {type: item, item: {material: 'minecraft:compass'}, width: 40, height: 40}
+  - {type: plain_message, contents: '<instructions>', width: 270}
+  - {type: plain_message, contents: '<yellow><return_hint> <aqua>/warps', width: 270}
+# Add IDs registered by your server or data packs below the built-in Server Links page.
+dialogs:
+  - 'minecraft:server_links'
+exit-action: {label: '<close>'}

@@ -6,6 +6,8 @@ import static example.warps.interaction.menu.Controls.*;
 import example.warps.WarpsPlugin;
 import example.warps.config.Settings;
 import example.warps.config.Snapshot;
+import example.warps.interaction.Departure;
+import example.warps.interaction.dialog.WarpAdventure;
 import example.warps.interaction.editor.WarpEditor;
 import example.warps.interaction.picker.Pickers;
 import example.warps.interaction.prompt.InputSelector;
@@ -16,6 +18,7 @@ import io.github.fishingnetstudios.ghe.interaction.InteractionService;
 import io.github.fishingnetstudios.ghe.interaction.InvocationResult;
 import io.github.fishingnetstudios.ghe.interaction.Session;
 import io.github.fishingnetstudios.ghe.interaction.Transition;
+import io.github.fishingnetstudios.ghe.interaction.dialog.Dialogs;
 import io.github.fishingnetstudios.ghe.interaction.menu.Menu;
 import io.github.fishingnetstudios.ghe.interaction.menu.MenuSession;
 import io.github.fishingnetstudios.ghe.interaction.menu.Metadata;
@@ -38,13 +41,16 @@ import org.bukkit.inventory.ItemStack;
 
 public final class WarpMenus {
   private final WarpsPlugin host;
+  private final Dialogs dialogs;
   private final InputSelector inputs;
   private final WarpEditor editor;
-  private final Set<MenuSession<String>> lists = Collections.newSetFromMap(new WeakHashMap<>());
+  private final Set<MenuSession<Departure>> lists = Collections.newSetFromMap(new WeakHashMap<>());
   private static final String REGION = "warps:list";
 
   public WarpMenus(WarpsPlugin host, InteractionService service, Snapshot config) {
     this.host = host;
+    dialogs = service.dialogs();
+    if (config.adventure() != null && dialogs.supported()) config.adventure().validate(dialogs);
     inputs = new InputSelector(config, service);
     AsyncScheduler async = host.getServer().getAsyncScheduler();
     editor =
@@ -58,10 +64,10 @@ public final class WarpMenus {
   }
 
   public void refresh() {
-    for (MenuSession<String> list : List.copyOf(lists)) list.refresh(REGION);
+    for (MenuSession<Departure> list : List.copyOf(lists)) list.refresh(REGION);
   }
 
-  public Flow<UUID, String> list() {
+  public Flow<UUID, Departure> list() {
     return (player, id) -> {
       Snapshot config = host.snapshot();
       List<TagResolver> tags =
@@ -72,11 +78,49 @@ public final class WarpMenus {
     };
   }
 
-  private Menu<String> build(Snapshot config, boolean manage, List<TagResolver> tags) {
-    return config
-        .screens()
-        .list(manage)
-        .<String>builder(tags.toArray(TagResolver[]::new))
+  private Menu<Departure> build(Snapshot config, boolean manage, List<TagResolver> tags) {
+    Menu.Builder<Departure> builder =
+        config.screens().list(manage).<Departure>builder(tags.toArray(TagResolver[]::new));
+    if (config.screens().adventureRegion()) {
+      String id = "warps:adventure";
+      builder
+          .region(
+              id,
+              Region.eager(
+                  true,
+                  viewer ->
+                      config.adventure() == null || !dialogs.supported()
+                          ? List.of()
+                          : List.of(
+                              new Region.Entry(
+                                  id,
+                                  p ->
+                                      item(
+                                          Material.COMPASS,
+                                          config.adventure().label(p, "adventure")),
+                                  Metadata.EMPTY))))
+          .action(
+              id,
+              click -> {
+                if (config.adventure() == null
+                    || !dialogs.supported()
+                    || !host.available(click.player())) return Menu.Decision.stay();
+                Flow<UUID, Departure> adventure =
+                    (player, ignored) -> new WarpAdventure(host, dialogs, player).start();
+                return go(
+                    Transition.push(
+                        adventure,
+                        click.player().getUniqueId(),
+                        true,
+                        result ->
+                            result
+                                    instanceof
+                                    InvocationResult.Success<Departure>(Departure departure)
+                                ? Transition.complete(departure)
+                                : Transition.resume()));
+              });
+    }
+    return builder
         .region(
             REGION,
             Region.eager(
@@ -151,7 +195,7 @@ public final class WarpMenus {
                         true,
                         result ->
                             result instanceof InvocationResult.Success<String>(String name)
-                                ? Transition.complete(name)
+                                ? Transition.complete(new Departure.Direct(name))
                                 : Transition.resume())))
         .build();
   }
