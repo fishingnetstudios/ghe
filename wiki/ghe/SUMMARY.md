@@ -17,6 +17,7 @@
   * [Maps, containers and blocks](users/items/exploration.md)
   * [Fireworks, horns and discs](users/items/effects.md)
 * [Configure a dialog](users/dialogs.md)
+  * [Dialog YAML examples](users/dialogs/recipes.md)
 * [Troubleshoot an edit](users/troubleshooting.md)
 
 ## For developers

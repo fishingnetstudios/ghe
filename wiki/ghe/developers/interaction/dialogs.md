@@ -64,6 +64,7 @@ Ending a session releases its responses. If the host explicitly needs to clear t
 
 ## Look up a field or see the complete flow
 
+- [Complete YAML examples for each layout](../../users/dialogs/recipes.md)
 - [Dialog layout and button schemas](https://github.com/fishingnetstudios/ghe/tree/main/src/main/java/io/github/fishingnetstudios/ghe/config/model/dialog)
 - [Body schemas](https://github.com/fishingnetstudios/ghe/tree/main/src/main/java/io/github/fishingnetstudios/ghe/config/model/dialog/body)
 - [Input schemas](https://github.com/fishingnetstudios/ghe/tree/main/src/main/java/io/github/fishingnetstudios/ghe/config/model/dialog/input)
